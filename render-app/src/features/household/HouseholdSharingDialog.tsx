@@ -5,6 +5,8 @@ import QRCode from 'qrcode';
 import { Copy, RefreshCw, Trash2, UserRoundPlus } from 'lucide-react';
 import { supabase } from '../../lib/client';
 
+// Partage du foyer : inviter un proche, voir les membres, retirer un accès.
+
 type Member = { user_id: string; email: string; role: string; joined_at: string };
 type Invite = {
   id: string;

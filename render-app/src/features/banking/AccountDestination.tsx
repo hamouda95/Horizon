@@ -1,6 +1,9 @@
 import { displayText } from '../../lib/text';
 import { accountTypes, accountTypeName, type AccountType } from './account-types';
 import { bankKey, bankName } from './account-organization';
+
+// Première étape d'un import : banque et compte où ranger le relevé, existant ou à créer.
+
 type Account = { id: string; name: string; source_name: string | null; account_type: string };
 type Person = { id: string; name: string; active: boolean };
 export default function AccountDestination({

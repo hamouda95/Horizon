@@ -7,6 +7,9 @@ import {
   type CategoryBudget,
   type BudgetRule,
 } from '../features/budget/recurring-budgets';
+
+// Plafonds par catégorie en vigueur autour du mois affiché.
+
 export type { CategoryBudget } from '../features/budget/recurring-budgets';
 export function useCategoryBudgets(
   householdId: string,

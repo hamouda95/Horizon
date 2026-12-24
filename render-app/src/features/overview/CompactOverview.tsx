@@ -18,6 +18,9 @@ import {
   categoryBudgetProgress,
   currentWealth,
 } from './overview-metrics';
+
+// Page « Vue d'ensemble » : budget du mois, répartition et avoirs, pour le foyer ou pour un membre.
+
 export type OverviewAccount = {
   id: string;
   name: string;

@@ -4,6 +4,7 @@ import type { Entry } from './household-data';
 import {
   changedIds,
   classificationChanged,
+  outdatedRules,
   planRuleApplication,
   ruleKey,
   rulesFromCorrections,
@@ -73,13 +74,15 @@ export function useCorrections({
       return;
     }
     const keys = new Set(rules.map(ruleKey)),
-      after = [...known.filter((rule) => !keys.has(ruleKey(rule))), ...rules],
+      outdated = outdatedRules(corrected, rules, known),
+      after = [...known.filter((rule) => !keys.has(ruleKey(rule)) && !outdated.includes(rule)), ...rules],
       fixed = new Map(corrected.map((e) => [e.id, e]));
+    await deleteRules(householdId, outdated);
     await saveRules(householdId, userId, rules);
     setLesson({
       corrected,
       rules,
-      replaced: known.filter((rule) => keys.has(ruleKey(rule))),
+      replaced: known.filter((rule) => keys.has(ruleKey(rule)) || outdated.includes(rule)),
       past: planRuleApplication(
         entries.map((e) => fixed.get(e.id) || e),
         after,

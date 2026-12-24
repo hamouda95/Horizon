@@ -10,6 +10,8 @@ import {
   type PickerSubcategory,
 } from './category-search';
 
+// Choix d'une catégorie et de sa sous-catégorie, avec recherche tolérante (accents, synonymes).
+
 type Value = { categoryId: string | null; subcategoryId: string | null };
 const shown = (o: Pick<PickerOption, 'category' | 'sub'>) =>
   translateDisplayed(o.sub ? `${displayText(o.category)} › ${displayText(o.sub)}` : displayText(o.category));

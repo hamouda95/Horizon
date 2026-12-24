@@ -8,6 +8,8 @@ import { ArrowRight, Plus } from 'lucide-react';
 import type { Tables } from '../../lib/database.types';
 import { supabase } from '../../lib/client';
 
+// Prochaines échéances à régler, dans la vue d'ensemble.
+
 type Obligation = Pick<
   Tables<'household_obligations'>,
   'id' | 'title' | 'amount_cents' | 'frequency' | 'due_day' | 'due_month'

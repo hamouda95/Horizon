@@ -9,6 +9,9 @@ import { parseEuroCents } from '../../lib/money';
 import { localToday } from '../../lib/dates';
 import { appLocale } from '../../lib/locale';
 import { effectiveCategoryBudget, type BudgetRule, type CategoryBudget } from './recurring-budgets';
+
+// Budgets automatiques : plafonds mensuels ou annuels qui s'appliquent d'eux-mêmes aux mois suivants.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);
 export default function RecurringBudgetPlanner({

@@ -1,4 +1,7 @@
 import { categoryAliases, referenceData, type ReferenceRule } from './reference-data';
+
+// Dictionnaire général des commerçants : recherche d'un libellé et correspondance avec les catégories du foyer.
+
 export type { ReferenceRule };
 // Public starting reference. Household-confirmed rules always take precedence.
 export const classificationReference: ReferenceRule[] = referenceData;

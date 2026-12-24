@@ -3,6 +3,8 @@ import StartingAccountsEditor, { type StartingAccountDraft } from '../banking/St
 import type { Dispatch, FormEventHandler, SetStateAction } from 'react';
 import { ArrowRight, Check, X, Plus } from 'lucide-react';
 
+// Création et réglages d'un foyer : nom, personnes, catégories et comptes de départ.
+
 type StringSetter = Dispatch<SetStateAction<string>>;
 type ListSetter = Dispatch<SetStateAction<string[]>>;
 type HouseholdPersonDraft = {

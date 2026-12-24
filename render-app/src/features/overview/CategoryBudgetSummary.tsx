@@ -8,6 +8,9 @@ import { appLocale } from '../../lib/locale';
 import { displayText } from '../../lib/text';
 import CategoryBudgetEditor from '../budget/CategoryBudgetEditor';
 import { budgetPercentLabel, categoryBudgetProgress } from './overview-metrics';
+
+// Plafonds et dépenses par catégorie dans la vue d'ensemble.
+
 export type BudgetCategory = { id: string; name: string; kind: string; active: boolean };
 export function categorySpending(entries: Entry[], categoryId: string, month: string, today: string) {
   return financialPeriod(entries, month, today).byCategory.get(categoryId) || 0;

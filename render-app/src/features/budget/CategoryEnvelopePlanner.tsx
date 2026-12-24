@@ -10,6 +10,8 @@ import { parseEuroCents } from '../../lib/money';
 import { categoryBudgetProgress, budgetPercentLabel } from '../overview/overview-metrics';
 import type { Entry } from '../../hooks/household-data';
 
+// Enveloppes du mois, catégorie par catégorie.
+
 type Category = { id: string; name: string; active: boolean };
 type Envelope = { id: string; category_id: string; amount_cents: number };
 const euro = (amount: number) =>

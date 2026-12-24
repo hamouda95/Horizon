@@ -4,7 +4,7 @@ import { ChevronRight, Repeat } from 'lucide-react';
 import { supabase } from '../../lib/client';
 import type { FlowType } from '../../lib/flow';
 import type { Correction } from '../../hooks/useCorrections';
-import type { Entry } from '../../hooks/household-data';
+import type { Entry, HouseholdPerson } from '../../hooks/household-data';
 import type { CategoryBudget } from '../budget/recurring-budgets';
 import { detections } from '../forecast/forecast';
 import { appCurrency } from '../../lib/currency';
@@ -17,8 +17,12 @@ import PeriodControl from '../../components/PeriodControl';
 import PersonSwitch from '../../components/PersonSwitch';
 import { lastStatements, memberTransfers, moneyOwner } from '../../lib/person-view';
 import type { FilterAccount } from '../../lib/entry-filters';
+import { likelyInternal } from '../operations/review-hints';
 import { fixedExpenses, shortLabel, stillExpected } from './fixed';
 import { monthTree, signed, type GroupKey, type MonthCategory } from './month-tree';
+
+// Page « Mon mois » : le reste du mois, ce qui l'explique, et chaque opération à portée de correction.
+// Le calcul est dans month-tree.ts, les dépenses fixes dans fixed.ts.
 
 const format = (n: number, digits: number) =>
   new Intl.NumberFormat(appLocale(), {
@@ -77,6 +81,7 @@ export default function MonthPage({
   onEdit,
   onCorrect,
   categories,
+  onOpenRegister,
   onChanged,
 }: {
   householdId: string;
@@ -84,7 +89,7 @@ export default function MonthPage({
   month: string;
   setMonth: Dispatch<SetStateAction<string>>;
   budgets: CategoryBudget[];
-  people: { id: string; name: string }[];
+  people: HouseholdPerson[];
   holders: { id: string; name: string }[];
   person: string;
   setPerson: (id: string) => void;
@@ -93,6 +98,8 @@ export default function MonthPage({
   /** Corrige la nature d'une opération et retient ce choix. */
   onCorrect: (entry: Entry, change: Correction) => Promise<boolean>;
   categories: { id: string; name: string; kind: string; active: boolean }[];
+  /** Ouvre le registre des entrées ou des sorties, où ces virements se classent en une fois. */
+  onOpenRegister: (kind: Entry['kind']) => void;
   onChanged: () => Promise<unknown>;
 }) {
   const today = localToday(),
@@ -182,6 +189,11 @@ export default function MonthPage({
     setBusy(false);
   }
   const toReview = groups.review.entries,
+    // Virements entre membres encore comptés comme dépense ou revenu : ils gonflent les deux côtés du mois.
+    miscounted = likelyInternal(
+      [...groups.fixed.entries, ...groups.daily.entries, ...groups.income.entries],
+      people,
+    ),
     shownReview = allReview ? toReview : toReview.slice(0, REVIEW_PREVIEW);
   const ownerName = (id: string | null) => {
     const name = people.find((p) => p.id === id)?.name.split(' ')[0];
@@ -370,6 +382,23 @@ export default function MonthPage({
           </p>
         </details>
       </section>
+      {miscounted.length > 0 && (
+        <div className="review-hint" role="note">
+          <div>
+            <b>Des virements entre vous comptent comme dépenses ou revenus</b>
+            <small>
+              <span>{plural(miscounted.length, 'opération', 'opérations')}</span>
+              {' · '}
+              {money(miscounted.reduce((sum, e) => sum + e.amount, 0))}
+            </small>
+          </div>
+          <div className="review-hint-actions">
+            <button type="button" className="secondary" onClick={() => onOpenRegister(miscounted[0].kind)}>
+              Les revoir
+            </button>
+          </div>
+        </div>
+      )}
       {toReview.length > 0 && (
         <section className="card simple-card simple-review">
           <header>

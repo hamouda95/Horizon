@@ -4,6 +4,8 @@ import { lineMonth, type BudgetLine } from '../annual/annual-budget';
 import { detectRecurring, type Recurring } from './recurring';
 import { memberTransfers } from '../../lib/person-view';
 
+// Calcul des mois à venir à partir des opérations régulières, des choix du foyer et du budget annuel.
+
 export type ForecastItem = {
   id: string;
   kind: 'income' | 'expense';

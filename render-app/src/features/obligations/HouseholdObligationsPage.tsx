@@ -16,6 +16,8 @@ import FilterBar from '../../components/FilterBar';
 import { fold } from '../../lib/entry-filters';
 import { supabase } from '../../lib/client';
 
+// Page « Échéances » : factures attendues, payées ou en retard, rapprochées des opérations.
+
 type Category = { id: string; name: string };
 type Obligation = Pick<
   Tables<'household_obligations'>,

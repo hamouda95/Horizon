@@ -1,4 +1,7 @@
 import { Component, type ReactNode } from 'react';
+
+// Dernier filet : si une page plante, affiche un message et un bouton pour recharger au lieu d'un écran blanc.
+
 export default class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

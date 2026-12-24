@@ -8912,6 +8912,11 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Enter a valid amount, or leave empty for any amount.',
     ar: 'أدخل مبلغًا صحيحًا، أو اتركه فارغًا لكل المبالغ.',
   },
+  'Des virements entre vous comptent comme dépenses ou revenus': {
+    en: 'Transfers between you count as spending or income',
+    ar: 'تحويلات بينكم تُحتسب كمصاريف أو مداخيل',
+  },
+  'Les revoir': { en: 'Review them', ar: 'مراجعتها' },
   'Virements entre vos comptes': {
     en: 'Transfers between your accounts',
     ar: 'تحويلات بين حساباتكم',

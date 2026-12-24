@@ -12,6 +12,9 @@ import { appLocale } from '../../lib/locale';
 import { parseEuroCents } from '../../lib/money';
 import { flowTypeLabels, type FlowType } from '../../lib/flow';
 import { supabase } from '../../lib/client';
+
+// Règles du foyer : les voir, les modifier, les supprimer et les appliquer aux opérations existantes.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 type Subcategory = { id: string; name: string; category_id: string; active: boolean };
 // Same labels as the register; a loan needs a specific loan, so it cannot be a rule.

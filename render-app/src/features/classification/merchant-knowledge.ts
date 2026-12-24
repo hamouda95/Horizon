@@ -1,5 +1,7 @@
 import type { FlowType } from '../../lib/flow';
 
+// Des libellés bancaires aux règles : nettoyage du libellé, expression retenue, et règle qui s'y applique.
+
 export type MerchantKnowledgeRule = {
   merchant_key: string;
   merchant_label: string;

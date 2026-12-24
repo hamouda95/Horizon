@@ -6,6 +6,8 @@ import { appLocale } from '../../lib/locale';
 import { displayText, plural } from '../../lib/text';
 import { changedIds } from './learning';
 
+// Message affiché après une correction. La logique est dans hooks/useCorrections.ts.
+
 const money = (cents: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(cents / 100);
 

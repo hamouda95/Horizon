@@ -23,6 +23,8 @@ import {
   type ForecastItem,
 } from './forecast';
 
+// Page « Prévisions » : revenus et dépenses fixes à venir, à confirmer ou à corriger, et reste estimé par mois.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), {
     style: 'currency',

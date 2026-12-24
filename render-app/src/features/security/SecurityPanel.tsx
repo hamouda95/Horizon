@@ -5,6 +5,8 @@ import { displayText } from '../../lib/text';
 import { protections } from './protections';
 import { verifiedTotp } from './mfa';
 
+// Réglages de sécurité : mot de passe et double authentification.
+
 type Enrollment = { factorId: string; qr: string; secret: string };
 
 export default function SecurityPanel({ email }: { email: string }) {

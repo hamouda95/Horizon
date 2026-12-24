@@ -5,6 +5,9 @@ import {
   parseXlsxStatement,
   type StatementPreview,
 } from './bank-import';
+
+// Ouvre le fichier choisi selon son format, y compris une archive contenant plusieurs relevés.
+
 export type ArchiveStatement = { name: string; bytes: Uint8Array };
 const supported = /\.(csv|tsv|txt|xlsx|xml|ofx|qfx|qif|pdf)$/i;
 export function archiveStatements(bytes: Uint8Array): ArchiveStatement[] {

@@ -1,3 +1,5 @@
+// Types de comptes et leur nom affiché.
+
 export const accountTypes = [
   ['checking', 'Compte courant'],
   ['cash', 'Espèces'],

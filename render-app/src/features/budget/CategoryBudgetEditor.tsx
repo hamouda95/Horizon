@@ -5,6 +5,9 @@ import { supabase } from '../../lib/client';
 import { localToday } from '../../lib/dates';
 import { displayText } from '../../lib/text';
 import { appLocale } from '../../lib/locale';
+
+// Modifie le plafond d'une catégorie, pour ce mois seulement ou pour tous les mois suivants.
+
 export default function CategoryBudgetEditor({
   householdId,
   category,

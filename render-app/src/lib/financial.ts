@@ -1,4 +1,7 @@
 import type { FlowType } from './flow';
+
+// Objectif d'épargne appliqué aux revenus, et répartition des dépenses par catégorie.
+
 export function savingsBudget(income: number, expense: number, rateBps: number | null) {
   if (
     rateBps === null ||

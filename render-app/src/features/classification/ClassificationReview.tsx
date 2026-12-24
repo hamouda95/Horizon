@@ -11,6 +11,9 @@ import { isMemberTransfer } from './member-transfer';
 import { flowTypeLabel, type FlowType } from '../../lib/flow';
 import type { HouseholdPerson } from '../../hooks/household-data';
 import { supabase } from '../../lib/client';
+
+// Relecture du classement existant : opérations que les règles ou le dictionnaire classeraient autrement.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 export default function ClassificationReview({
   people = [],

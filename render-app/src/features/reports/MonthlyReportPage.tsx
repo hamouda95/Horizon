@@ -16,6 +16,9 @@ import PeriodControl from '../../components/PeriodControl';
 import FinancialInsights from './FinancialInsights';
 import CategoryDonut from '../../components/CategoryDonut';
 import { ModuleHeader, MetricStrip, ModuleTabs } from '../../components/ModuleUI';
+
+// Page « Bilan » : synthèse du mois, évolution sur douze mois et export CSV.
+
 type Plan = { month: string; income_cents: number; expense_cents: number };
 const fmt = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);

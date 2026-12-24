@@ -7,6 +7,8 @@ import type { Tables } from '../../lib/database.types';
 import { collectPages } from '../../lib/pagination';
 import { supabase } from '../../lib/client';
 
+// Documents partagés du foyer. Les fichiers sont dans un espace privé, accessible aux seuls membres.
+
 type DocumentRow = Pick<
   Tables<'household_documents'>,
   | 'id'

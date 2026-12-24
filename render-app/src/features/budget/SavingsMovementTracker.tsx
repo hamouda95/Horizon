@@ -9,6 +9,8 @@ import { collectPages } from '../../lib/pagination';
 import { parseEuroCents } from '../../lib/money';
 import { supabase } from '../../lib/client';
 
+// Versements et retraits d'épargne saisis à la main, rattachables à un objectif.
+
 type Movement = Pick<
   Tables<'savings_movements'>,
   'id' | 'goal_id' | 'movement_type' | 'amount_cents' | 'movement_date' | 'note'

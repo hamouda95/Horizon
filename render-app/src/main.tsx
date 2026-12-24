@@ -3,6 +3,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { setUiLanguage, uiLanguage } from './lib/i18n';
+import { localToday } from './lib/dates';
 import { translateScreen } from './lib/dom-translation';
 import { passwordStrength } from './features/security/password-strength';
 import { protections } from './features/security/protections';
@@ -13,10 +14,9 @@ const Budget = lazy(() => import('./app/Budget'));
 import './styles/style.css';
 import './styles/workspace.css';
 import ErrorBoundary from './app/ErrorBoundary';
-function localToday() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+
+// Point d'entrée : connexion, création de compte, double authentification, puis chargement de l'app.
+
 // The sign-in screen speaks the language last chosen on this device (or the browser's), before any account is open.
 function storedLanguage() {
   try {

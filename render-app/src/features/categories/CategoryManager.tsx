@@ -19,6 +19,9 @@ import type { Entry } from '../../hooks/household-data';
 import { runInBatches } from '../operations/bulk';
 import { canonicalName, duplicateGroups, existingSynonym } from './category-synonyms';
 import { moveInOrder } from './category-order';
+
+// Page « Catégories » : création, archivage, fusion des doublons. Une fusion déplace opérations et règles.
+
 type Category = { id: string; name: string; kind: string; active: boolean; sort_order?: number | null };
 type Subcategory = {
   id: string;

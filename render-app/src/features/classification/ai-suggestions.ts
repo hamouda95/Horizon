@@ -1,5 +1,7 @@
 import type { FlowType } from '../../lib/flow';
 
+// Choisit les opérations qui méritent une suggestion : « à vérifier », ou rangées dans une catégorie fourre-tout.
+
 export type AiSuggestion = {
   entryId: string;
   categoryId: string;

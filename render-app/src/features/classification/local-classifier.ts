@@ -1,6 +1,8 @@
 import { cardMerchantKey, matchMerchantRule } from './merchant-knowledge';
 import type { MerchantKnowledgeRule } from './merchant-knowledge';
 
+// Propose une catégorie par ressemblance avec les opérations déjà classées par le foyer. Calculé sur l'appareil.
+
 export type ClassificationKind = 'income' | 'expense';
 
 export type ClassificationExample = {

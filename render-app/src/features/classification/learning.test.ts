@@ -3,6 +3,7 @@ import {
   allocationFor,
   changedIds,
   classificationChanged,
+  outdatedRules,
   planRuleApplication,
   ruleKey,
   rulesFromCorrections,
@@ -123,4 +124,25 @@ it('identifie le payeur sans le mois écrit dans le libellé', () => {
   expect(transactionMerchantKey('Loyer Novembre')).toBe('loyer');
   expect(transactionMerchantKey('VIR SALAIRE NOVEMBRE 2026 SOCIETE')).toBe('salaire');
   expect(transactionMerchantKey('VIR SEPA EMIS')).toBeNull();
+});
+
+it('retire l’ancienne règle qui referait l’erreur corrigée', () => {
+  const rule = (merchant_key: string, amount_cents: number | null = null): MerchantKnowledgeRule => ({
+    merchant_key,
+    merchant_label: merchant_key,
+    kind: 'expense',
+    category_id: 'loisirs',
+    subcategory_id: null,
+    sample_count: 1,
+    flow_type: 'standard',
+    amount_cents,
+  });
+  const fixed = op('CARTE CANTINE CENTRALE PARIS NORD', 1200, { categoryId: 'courses' }),
+    known = [rule('cantine centrale paris nord'), rule('cantine centrale paris', 1100), rule('autre club')];
+  const learned = rulesFromCorrections([fixed], known, []),
+    outdated = outdatedRules([fixed], learned, known);
+  expect(outdated).toEqual(known.slice(0, 2));
+  const next = [...known.filter((r) => !outdated.includes(r)), ...learned];
+  expect(matchMerchantRule(fixed.label, 'expense', next, fixed.amount)?.category_id).toBe('courses');
+  expect(outdatedRules([op('CLUB SANS LEÇON', 500)], learned, known)).toEqual([]);
 });

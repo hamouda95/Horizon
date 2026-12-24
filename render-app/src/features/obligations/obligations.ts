@@ -1,4 +1,7 @@
 import { localToday } from '../../lib/dates';
+
+// Échéances d'un mois et opérations qui ont pu les régler.
+
 export type ObligationSchedule = {
   id: string;
   amount_cents: number;

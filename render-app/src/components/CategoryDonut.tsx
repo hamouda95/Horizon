@@ -4,6 +4,8 @@ import { appCurrency } from '../lib/currency';
 import { appLocale } from '../lib/locale';
 import { displayText } from '../lib/text';
 
+// Répartition par catégorie, en anneau ; cliquer une part filtre la liste quand la page le permet.
+
 export type DonutSlice = { name: string; amount: number };
 const palettes = {
   expense: [

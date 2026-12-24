@@ -4,6 +4,8 @@ import { createHouseholdClassifier } from './local-classifier';
 import { matchMerchantRule, type MerchantKnowledgeRule } from './merchant-knowledge';
 import type { AiSuggestion } from './ai-suggestions';
 
+// Assemble les suggestions : règles du foyer, puis dictionnaire, puis ressemblance.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 type Subcategory = { id: string; name: string; category_id: string; active: boolean };
 type Operation = {

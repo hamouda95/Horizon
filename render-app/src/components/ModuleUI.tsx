@@ -2,6 +2,9 @@ import { displayText } from '../lib/text';
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+
+// Éléments communs à toutes les pages : en-tête, bandeau de chiffres, onglets et panneau latéral.
+
 export function ModuleHeader({
   title,
   description,

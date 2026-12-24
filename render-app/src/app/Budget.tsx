@@ -50,6 +50,10 @@ import SettingsDialog, {
 import Sidebar, { useSidebar } from './Sidebar';
 import TipsPage from './TipsPage';
 import TopBar, { type TopBarAction } from './TopBar';
+
+// Coquille de l'app : charge le foyer, tient la page et le mois affichés, ouvre les dialogues, et donne à chaque page
+// les mêmes données. Les calculs vivent dans lib/ et dans les pages, jamais ici.
+
 const SecurityPanel = lazy(() => import('../features/security/SecurityPanel'));
 const HouseholdBankingPage = lazy(() => import('../features/banking/HouseholdBankingPage'));
 const HouseholdDocumentsPage = lazy(() => import('../features/documents/HouseholdDocumentsPage'));
@@ -611,6 +615,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 <HouseholdBankingPage
                   multiCurrency={multiCurrency}
                   onEditEntry={entryForm.edit}
+                  onLearn={corrections.remember}
                   householdId={home.id}
                   userId={userId}
                   categories={home.categories}
@@ -652,6 +657,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 setPerson={choosePerson}
                 accountOf={accountDirectory.account}
                 onChanged={() => load(home?.id)}
+                onOpenRegister={(kind) => setTab(kind === 'income' ? 'Entrées d’argent' : 'Sorties d’argent')}
                 onCorrect={corrections.correct}
                 categories={home?.categories || []}
                 entries={entries}

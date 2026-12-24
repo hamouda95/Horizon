@@ -6,6 +6,8 @@ import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { flowTypeLabel, flowTypeLabels, type FlowType } from '../../lib/flow';
 
+// Fiche d'une opération (affichage seulement). Les valeurs et l'enregistrement sont dans useEntryForm.ts.
+
 type EntryKind = 'income' | 'expense';
 type Frequency = 'monthly' | 'annual';
 type Allocation = 'calendar' | 'next_month';

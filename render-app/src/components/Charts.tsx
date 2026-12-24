@@ -3,6 +3,9 @@ import { appCurrency } from '../lib/currency';
 import { savingsBudget } from '../lib/financial';
 import { appLocale } from '../lib/locale';
 import InfoTip from './InfoTip';
+
+// Jauge de consommation du budget mensuel, avec l'objectif d'épargne du foyer.
+
 const money = (v: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(v / 100);
 export function Consumption({

@@ -1,5 +1,7 @@
 import type { Dispatch, FormEventHandler, SetStateAction } from 'react';
 
+// Dialogues « Prévoir votre épargne » et « Mes informations », ouverts depuis la coquille.
+
 type Setter = Dispatch<SetStateAction<string>>;
 
 export function SavingsDialog({

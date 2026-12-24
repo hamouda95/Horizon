@@ -1,3 +1,5 @@
+// Plafond en vigueur pour un mois : d'abord l'exception saisie pour ce mois, sinon la règle la plus récente.
+
 export type CategoryBudget = {
   id: string;
   category_id: string;

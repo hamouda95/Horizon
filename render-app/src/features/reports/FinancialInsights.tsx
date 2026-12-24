@@ -4,6 +4,9 @@ import type { Entry } from '../../hooks/household-data';
 import { financialInsights } from './financial-insights';
 import { localToday } from '../../lib/dates';
 import { appLocale } from '../../lib/locale';
+
+// Estimation de fin de mois et dépenses inhabituelles, dans le bilan.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);
 export default function FinancialInsights({ entries }: { entries: Entry[] }) {

@@ -7,8 +7,10 @@ import { flowTypeLabels, type FlowType } from '../../lib/flow';
 import type { Entry } from '../../hooks/household-data';
 import { aiCandidates } from './ai-suggestions';
 import { suggestLocally, type LocalSuggestion } from './local-suggestions';
-import { groupUpdates, rulesFromCorrections, type Classified } from './learning';
-import { applyRulePlan, loadRules, saveRules } from './rule-store';
+import { groupUpdates, outdatedRules, rulesFromCorrections, type Classified } from './learning';
+import { applyRulePlan, deleteRules, loadRules, saveRules } from './rule-store';
+
+// Suggestions pour les opérations encore à classer. Rien n'est appliqué sans validation.
 
 type Category = { id: string; name: string; kind: string; active: boolean };
 type Subcategory = { id: string; name: string; category_id: string; active: boolean };
@@ -123,7 +125,9 @@ export default function AiCategorizationPanel({
       let learned = 0;
       if (learn) {
         try {
-          const rules = rulesFromCorrections(decided, await loadRules(householdId), entries);
+          const known = await loadRules(householdId),
+            rules = rulesFromCorrections(decided, known, entries);
+          await deleteRules(householdId, outdatedRules(decided, rules, known));
           await saveRules(householdId, userId, rules);
           learned = rules.length;
         } catch {

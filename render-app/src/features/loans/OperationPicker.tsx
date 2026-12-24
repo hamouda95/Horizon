@@ -5,6 +5,8 @@ import { displayText } from '../../lib/text';
 import { appLocale } from '../../lib/locale';
 import { rankLinkCandidates } from './link-candidates';
 
+// Choix d'une opération à rattacher à un prêt, les plus probables en premier.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);
 

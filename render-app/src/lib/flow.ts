@@ -1,3 +1,6 @@
+// Natures d'opération et totaux par nature. C'est ici que se décide ce qui compte comme revenu, dépense ou ni l'un
+// ni l'autre : un virement interne, une épargne ou une opération à vérifier n'est jamais une dépense.
+
 export type FlowType = 'standard' | 'transfer' | 'refund' | 'savings' | 'investment' | 'review' | 'loan';
 export const flowTypeLabels: Record<FlowType, string> = {
   standard: 'Entrée ou sortie courante',

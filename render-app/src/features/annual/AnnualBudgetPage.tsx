@@ -23,6 +23,8 @@ import {
   type LineOrigin,
 } from './annual-budget';
 
+// Page « Budget annuel » : postes prévus sur l'année, comparés au réel par catégorie.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), {
     style: 'currency',

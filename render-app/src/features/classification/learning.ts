@@ -108,6 +108,31 @@ export function rulesFromCorrections(
   return learned;
 }
 
+/**
+ * Anciennes règles qui passeraient encore avant la correction (expression plus longue, ou montant proche) et diraient
+ * autre chose. Il faut les retirer, sinon Horizon referait la même erreur.
+ */
+export function outdatedRules(
+  corrected: Classified[],
+  learned: MerchantKnowledgeRule[],
+  known: MerchantKnowledgeRule[],
+): MerchantKnowledgeRule[] {
+  const learnedKeys = new Set(learned.map(ruleKey)),
+    outdated: MerchantKnowledgeRule[] = [];
+  let current = [...known.filter((rule) => !learnedKeys.has(ruleKey(rule))), ...learned];
+  for (const e of corrected) {
+    // Rien n'a été retenu pour cette opération : les règles existantes gardent leur sens.
+    if (!matchMerchantRule(e.label, e.kind, learned, e.amount)) continue;
+    for (;;) {
+      const winner = matchMerchantRule(e.label, e.kind, current, e.amount);
+      if (!winner || learnedKeys.has(ruleKey(winner))) break;
+      outdated.push(winner);
+      current = current.filter((rule) => rule !== winner);
+    }
+  }
+  return outdated;
+}
+
 /** Mois du budget d'un revenu : une règle « mois suivant » ne vaut que pour un versement en seconde moitié de mois. */
 export function allocationFor(
   rule: Pick<MerchantKnowledgeRule, 'income_allocation'> | null,

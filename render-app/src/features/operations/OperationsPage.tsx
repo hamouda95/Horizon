@@ -29,6 +29,9 @@ import { runInBatches } from './bulk';
 import { entryStatus, mergeManualIntoImported, reconcileCandidates, statementCoverage } from './reconcile';
 import { likelyInternal } from './review-hints';
 import { transferPairs } from './transfer-pairs';
+
+// Registre des entrées ou des sorties : filtres, actions groupées, rapprochement des saisies avec la banque.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);
@@ -145,7 +148,7 @@ export default function OperationsPage({
       () =>
         likelyInternal(
           entries.filter((e) => !kind || e.kind === kind),
-          people.filter((p) => p.active).map((p) => p.name),
+          people,
         ),
       [entries, kind, people],
     ),

@@ -1,4 +1,4 @@
-import { CheckCircle2, FileUp, Trash2 } from 'lucide-react';
+import { CheckCircle2, FileUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import InfoTip from '../../components/InfoTip';
 import { MetricStrip, ModuleDrawer, ModuleHeader, ModuleTabs } from '../../components/ModuleUI';
@@ -6,6 +6,7 @@ import type { Entry, HouseholdPerson } from '../../hooks/household-data';
 import { supabase } from '../../lib/client';
 import { appCurrency, mainCurrencies } from '../../lib/currency';
 import type { Tables } from '../../lib/database.types';
+import { localToday } from '../../lib/dates';
 import type { FlowType } from '../../lib/flow';
 import { appLocale } from '../../lib/locale';
 import { parseEuroCents } from '../../lib/money';
@@ -14,17 +15,23 @@ import { displayText, plural } from '../../lib/text';
 import ClassificationReferenceManager from '../classification/ClassificationReferenceManager';
 import ClassificationReview from '../classification/ClassificationReview';
 import { referenceTaxonomy } from '../classification/classification-reference';
-import { allocationFor, ruleKey, rulesFromCorrections, type Classified } from '../classification/learning';
+import {
+  allocationFor,
+  outdatedRules,
+  rulesFromCorrections,
+  type Classified,
+} from '../classification/learning';
 import { createHouseholdClassifier } from '../classification/local-classifier';
 import type { MerchantKnowledgeRule } from '../classification/merchant-knowledge';
-import { normalizeMerchant } from '../classification/merchant-knowledge';
 import { deleteRules, loadRules, saveRules } from '../classification/rule-store';
 import OperationsPage from '../operations/OperationsPage';
 import { currentWealth } from '../overview/overview-metrics';
 import AccountConsolidation from './AccountConsolidation';
 import AccountDestination from './AccountDestination';
 import BankAccountManager from './BankAccountManager';
+import BankDataCleanup from './BankDataCleanup';
 import BankDuplicateReview from './BankDuplicateReview';
+import MerchantKnowledgeImport from './MerchantKnowledgeImport';
 import { startingAccountsPayload } from './StartingAccountsEditor';
 import { bankName } from './account-organization';
 import { accountTypeName, accountTypes } from './account-types';
@@ -36,12 +43,7 @@ import {
   userFingerprints,
 } from './bank-dedup';
 import type { CsvMapping, StatementPreview, StatementTransaction } from './bank-import';
-import {
-  decodeStatementText,
-  parseCsvTable,
-  parseTabularTransactions,
-  reconcileStatementBalances,
-} from './bank-import';
+import { parseTabularTransactions, reconcileStatementBalances } from './bank-import';
 import {
   ruleForRow,
   suggestClassification,
@@ -50,6 +52,9 @@ import {
 } from './statement-classification';
 import { archiveStatements, readStatementFile, type ArchiveStatement } from './statement-files';
 import { detectSource, matchExistingAccount } from './statement-source';
+
+// Page « Comptes et avoirs » : comptes, import d'un relevé (lecture, aperçu, corrections, validation) et réglages.
+// La lecture des fichiers est dans bank-import.ts, le classement proposé dans statement-classification.ts.
 
 type Category = Pick<Tables<'categories'>, 'id' | 'name' | 'kind' | 'active'>;
 type Subcategory = Pick<Tables<'subcategories'>, 'id' | 'name' | 'category_id' | 'active'>;
@@ -84,7 +89,6 @@ type BankTransaction = Pick<
   | 'occurrence_index'
   | 'source_metadata'
 >;
-type MerchantTrainingRow = { merchant: string; category: string; subcategory: string };
 const fmt = (cents: number, currency = appCurrency()) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency, maximumFractionDigits: 2 }).format(
     cents / 100,
@@ -96,10 +100,6 @@ const normalize = (s: string) =>
     .toLowerCase();
 const typeName = accountTypeName;
 const fileSize = 10 * 1024 * 1024;
-const localDate = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-};
 
 export default function HouseholdBankingPage({
   householdId,
@@ -111,6 +111,7 @@ export default function HouseholdBankingPage({
   refreshVersion,
   onImported,
   onEditEntry,
+  onLearn,
   multiCurrency = false,
 }: {
   multiCurrency?: boolean;
@@ -123,6 +124,8 @@ export default function HouseholdBankingPage({
   refreshVersion: number;
   onImported: () => Promise<boolean>;
   onEditEntry: (entry: Entry) => void;
+  /** Retient une correction groupée faite dans l'historique importé. */
+  onLearn: (corrected: Entry[]) => Promise<void>;
 }) {
   const [newCurrency, setNewCurrency] = useState(appCurrency());
   const [accountSection, setAccountSection] = useState<
@@ -136,7 +139,7 @@ export default function HouseholdBankingPage({
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [fileFeedback, setFileFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(null);
-  const [operationsMonth, setOperationsMonth] = useState(localDate().slice(0, 7));
+  const [operationsMonth, setOperationsMonth] = useState(localToday().slice(0, 7));
   const [manualBalance, setManualBalance] = useState('');
   const [allowCrossDuplicates, setAllowCrossDuplicates] = useState(false);
   const repeatedCount = repeatedUserOperations(accounts, transactions, userId);
@@ -154,28 +157,20 @@ export default function HouseholdBankingPage({
     [flowChoice, setFlowChoice] = useState<Record<number, FlowType>>({}),
     [personChoice, setPersonChoice] = useState<Record<number, string>>({}),
     [ignored, setIgnored] = useState<Set<number>>(new Set());
-  const [knowledgeRows, setKnowledgeRows] = useState<MerchantTrainingRow[]>([]),
-    [knowledgeFileName, setKnowledgeFileName] = useState(''),
-    [knowledgeCategoryMap, setKnowledgeCategoryMap] = useState<Record<string, string>>({});
   const [archiveEntries, setArchiveEntries] = useState<ArchiveStatement[]>([]);
   const [newBalance, setNewBalance] = useState(''),
-    [newBalanceDate, setNewBalanceDate] = useState(localDate());
+    [newBalanceDate, setNewBalanceDate] = useState(localToday());
   const [accountId, setAccountId] = useState(''),
     [ownerPersonChoice, setOwnerPersonChoice] = useState(''),
     [balanceAccountId, setBalanceAccountId] = useState(''),
     [balanceValue, setBalanceValue] = useState(''),
-    [balanceDate, setBalanceDate] = useState(localDate()),
+    [balanceDate, setBalanceDate] = useState(localToday()),
     [newName, setNewName] = useState(''),
     [newType, setNewType] = useState<
       'checking' | 'savings' | 'cash' | 'crypto' | 'investment' | 'credit' | 'other'
     >('checking'),
     [bankLabel, setBankLabel] = useState(''),
-    [isHouseholdOwner, setIsHouseholdOwner] = useState(false),
-    [cleanupMonth, setCleanupMonth] = useState(localDate().slice(0, 7)),
-    [cleanupScope, setCleanupScope] = useState<'mine' | 'household'>('mine'),
-    [cleanupAccountId, setCleanupAccountId] = useState(''),
-    [cleanupConfirm, setCleanupConfirm] = useState(''),
-    [cleanupOpen, setCleanupOpen] = useState(false);
+    [isHouseholdOwner, setIsHouseholdOwner] = useState(false);
   async function refresh() {
     if (!householdId) {
       setAccounts([]);
@@ -253,9 +248,9 @@ export default function HouseholdBankingPage({
   const selectedBalanceAccount = editableAccounts.find((account) => account.id === balanceAccountId) || null;
   // The form starts from the balance shown everywhere, never from an older reading.
   useEffect(() => {
-    const shown = selectedBalanceAccount ? currentBalance(selectedBalanceAccount, localDate()) : null;
+    const shown = selectedBalanceAccount ? currentBalance(selectedBalanceAccount, localToday()) : null;
     setBalanceValue(shown ? String(shown.cents / 100) : '');
-    setBalanceDate(shown?.date || localDate());
+    setBalanceDate(shown?.date || localToday());
   }, [
     selectedBalanceAccount?.id,
     selectedBalanceAccount?.balance_cents,
@@ -487,163 +482,6 @@ export default function HouseholdBankingPage({
     setSuggestedSubcategoryChoice(subDefaults);
     setIgnored(ignoredRows);
   }
-  async function chooseKnowledgeFile(file: File | null) {
-    setError('');
-    setNotice('');
-    setKnowledgeRows([]);
-    setKnowledgeFileName('');
-    setKnowledgeCategoryMap({});
-    if (!file) return;
-    if (file.size > fileSize) {
-      setError('La base ne peut pas dépasser 10 Mo.');
-      return;
-    }
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setError('Choisissez un fichier CSV avec les colonnes Marque, Catégorie et Sous-catégorie.');
-      return;
-    }
-    try {
-      const grid = parseCsvTable(decodeStatementText(await file.arrayBuffer()));
-      const normalized = grid.headers.map(normalizeMerchant);
-      const find = (names: string[]) => normalized.findIndex((name) => names.includes(name));
-      const merchantIndex = find(['marque', 'brand', 'merchant', 'enseigne', 'commercant', 'nom marchand']);
-      const categoryIndex = find(['categorie', 'category', 'categorie principale', 'main category']);
-      const subcategoryIndex = find(['sous categorie', 'subcategory', 'sub category']);
-      if (merchantIndex < 0 || categoryIndex < 0) throw Error('Colonnes Marque et Catégorie introuvables.');
-      const rows = grid.records
-        .map((row) => ({
-          merchant: (row[merchantIndex] || '').trim(),
-          category: (row[categoryIndex] || '').trim(),
-          subcategory: subcategoryIndex < 0 ? '' : (row[subcategoryIndex] || '').trim(),
-        }))
-        .filter((row) => row.merchant && row.category);
-      if (!rows.length) throw Error('Aucune association marque/catégorie trouvée.');
-      const categoriesMap: Record<string, string> = {};
-      for (const source of new Set(rows.map((row) => row.category))) {
-        const exact = categories.find(
-          (category) =>
-            category.active &&
-            category.kind === 'expense' &&
-            normalizeMerchant(category.name) === normalizeMerchant(source),
-        );
-        if (exact) categoriesMap[source] = exact.id;
-      }
-      setKnowledgeRows(rows);
-      setKnowledgeFileName(file.name);
-      setKnowledgeCategoryMap(categoriesMap);
-    } catch (e) {
-      setError((e as Error).message || 'Ce fichier de connaissance n’a pas pu être lu.');
-    }
-  }
-  async function importMerchantKnowledge() {
-    if (!knowledgeRows.length) return;
-    const groups = new Map<
-      string,
-      { merchant: string; rows: Array<{ categoryId: string; subcategoryId: string | null }> }
-    >();
-    let unmapped = 0;
-    for (const row of knowledgeRows) {
-      const categoryId = knowledgeCategoryMap[row.category];
-      const category = categories.find(
-        (item) => item.id === categoryId && item.active && item.kind === 'expense',
-      );
-      if (!category) {
-        unmapped++;
-        continue;
-      }
-      const key = normalizeMerchant(row.merchant);
-      if (!key || key.length < 2) {
-        unmapped++;
-        continue;
-      }
-      const subcategory = row.subcategory
-        ? subcategories.find(
-            (item) =>
-              item.active &&
-              item.category_id === category.id &&
-              normalizeMerchant(item.name) === normalizeMerchant(row.subcategory),
-          )
-        : undefined;
-      const group = groups.get(key) || { merchant: row.merchant.trim(), rows: [] };
-      group.rows.push({ categoryId: category.id, subcategoryId: subcategory?.id || null });
-      groups.set(key, group);
-    }
-    const rules: MerchantKnowledgeRule[] = [];
-    const rulesToClear = new Set<string>();
-    let ambiguous = 0,
-      existingConflict = 0;
-    for (const [key, group] of groups) {
-      const current = merchantRules.find(
-        (rule) => rule.kind === 'expense' && rule.merchant_key === key && !rule.amount_cents,
-      );
-      const categoryIds = [...new Set(group.rows.map((row) => row.categoryId))];
-      if (categoryIds.length !== 1) {
-        ambiguous++;
-        if (current) rulesToClear.add(key);
-        continue;
-      }
-      const categoryId = categoryIds[0];
-      const subcategoryIds = [
-        ...new Set(group.rows.map((row) => row.subcategoryId).filter((id): id is string => Boolean(id))),
-      ];
-      const subcategoryId = subcategoryIds.length === 1 ? subcategoryIds[0] : null;
-      if (current && current.category_id !== categoryId) {
-        existingConflict++;
-        rulesToClear.add(key);
-        continue;
-      }
-      rules.push({
-        merchant_key: key,
-        merchant_label: group.merchant,
-        kind: 'expense',
-        category_id: categoryId,
-        subcategory_id: subcategoryId,
-        sample_count: (current?.sample_count || 0) + group.rows.length,
-      });
-    }
-    if (!rules.length && !rulesToClear.size) {
-      setNotice(
-        `Aucune règle ajoutée. ${plural(ambiguous, 'marque ambiguë', 'marques ambiguës')}, ${plural(unmapped, 'catégorie', 'catégories')} à associer, ${plural(existingConflict, 'conflit avec la mémoire actuelle', 'conflits avec la mémoire actuelle')}.`,
-      );
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      await deleteRules(
-        householdId,
-        merchantRules.filter(
-          (rule) => rule.kind === 'expense' && !rule.amount_cents && rulesToClear.has(rule.merchant_key),
-        ),
-      );
-      await saveRules(householdId, userId, rules);
-      setMerchantRules(await loadRules(householdId));
-      setNotice(
-        `${plural(rules.length, 'marque ajoutée', 'marques ajoutées')} à la mémoire; ${plural(rulesToClear.size, 'règle ambiguë retirée', 'règles ambiguës retirées')}. ${plural(ambiguous, 'ambiguïté', 'ambiguïtés')}, ${plural(unmapped, 'catégorie non associée', 'catégories non associées')}, ${plural(existingConflict, 'conflit détecté', 'conflits détectés')}.`,
-      );
-      setKnowledgeRows([]);
-      setKnowledgeFileName('');
-    } catch (e) {
-      setError((e as Error).message || 'Les règles de classement n’ont pas pu être enregistrées.');
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function forgetMerchantRule(rule: MerchantKnowledgeRule) {
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      await deleteRules(householdId, [rule]);
-      setMerchantRules((rows) => rows.filter((other) => ruleKey(other) !== ruleKey(rule)));
-      setNotice('Règle retirée de la mémoire du foyer.');
-    } catch (e) {
-      setError((e as Error).message || 'Impossible de retirer cette règle.');
-    } finally {
-      setBusy(false);
-    }
-  }
   async function createAccount(e: React.FormEvent) {
     e.preventDefault();
     const name = newName.trim(),
@@ -700,7 +538,7 @@ export default function HouseholdBankingPage({
       setNewName('');
       setBankLabel('');
       setNewBalance('');
-      setNewBalanceDate(localDate());
+      setNewBalanceDate(localToday());
       setNotice(
         opening.balance_cents === null
           ? 'Compte ajouté. Renseignez son solde dans « Mes comptes » ou importez un relevé contenant un solde.'
@@ -728,7 +566,7 @@ export default function HouseholdBankingPage({
       setError('Indiquez la date à laquelle le solde a été relevé.');
       return;
     }
-    const shown = currentBalance(account, localDate());
+    const shown = currentBalance(account, localToday());
     if (shown && shown.cents === cents && shown.date === balanceDate) {
       setError('');
       setNotice('Ce solde est déjà celui du compte.');
@@ -752,39 +590,6 @@ export default function HouseholdBankingPage({
       setNotice('Solde du compte enregistré. Il est inclus dans la consolidation du foyer.');
     }
     setBusy(false);
-  }
-  async function cleanBankData() {
-    const month = cleanupMonth ? `${cleanupMonth}-01` : null;
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const { data, error: cleanupError } = await supabase.rpc('delete_bank_data', {
-        p_household_id: householdId,
-        p_month: month,
-        p_scope: cleanupScope,
-        p_bank_account_id: cleanupAccountId || null,
-      });
-      if (cleanupError) throw cleanupError;
-      const result = data as {
-        accounts_deleted: number;
-        transactions_deleted: number;
-        entries_deleted: number;
-        balances_cleared: number;
-      };
-      setNotice(
-        month
-          ? `${plural(result.transactions_deleted, 'opération', 'opérations')} et ${plural(result.entries_deleted, 'ligne', 'lignes')} du bilan supprimées pour ${new Date(`${month}T12:00:00`).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })}.`
-          : `Données bancaires réinitialisées : ${plural(result.accounts_deleted, 'compte', 'comptes')}, ${plural(result.transactions_deleted, 'opération', 'opérations')} et ${plural(result.entries_deleted, 'ligne', 'lignes')} du bilan supprimés.`,
-      );
-      setCleanupOpen(false);
-      setCleanupConfirm('');
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message || 'La suppression n’a pas abouti.');
-    } finally {
-      setBusy(false);
-    }
   }
   async function syncPendingToBudget() {
     if (!syncablePending.length) return;
@@ -923,7 +728,7 @@ export default function HouseholdBankingPage({
       let targetAccount = selectedAccount;
       if (valuation && (targetAccount?.account_type || newType) !== 'investment' && !reclassify)
         throw Error('Choisissez un compte de placement pour enregistrer cette valorisation.');
-      if (valuation && valuation.asOf > localDate())
+      if (valuation && valuation.asOf > localToday())
         throw Error('La date de valorisation est dans le futur. Vérifiez le document.');
       if (
         valuation &&
@@ -1140,6 +945,7 @@ export default function HouseholdBankingPage({
       const learnedRules = rulesFromCorrections(corrected, merchantRules, entries);
       if (learnedRules.length) {
         try {
+          await deleteRules(householdId, outdatedRules(corrected, learnedRules, merchantRules));
           await saveRules(householdId, userId, learnedRules);
           learnedCount = learnedRules.length;
         } catch {
@@ -1206,7 +1012,6 @@ export default function HouseholdBankingPage({
     ['reference', 'Référence', false],
     ['currency', 'Devise', false],
   ];
-  const knowledgeCategories = [...new Set(knowledgeRows.map((row) => row.category))];
   const wealth = currentWealth(
     accounts.map((a) => ({ ...a, balance_cents: a.effective_balance_cents ?? a.balance_cents })),
   );
@@ -1348,89 +1153,18 @@ export default function HouseholdBankingPage({
         />
       )}
       {accountSection === 'settings' && (
-        <details className="card product-panel bank-knowledge">
-          <summary>Mémoire des marques · {merchantRules.length}</summary>
-          <p>Importez votre référentiel pour mieux classer les prochains relevés.</p>
-          <label className="bank-dropzone">
-            <FileUp size={20} />
-            <b>{knowledgeFileName || 'Choisir une base CSV'}</b>
-            <small>Marque · Catégorie · Sous-catégorie</small>
-            <input
-              disabled={busy}
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => void chooseKnowledgeFile(e.target.files?.[0] || null)}
-            />
-          </label>
-          {knowledgeRows.length > 0 && (
-            <>
-              <div className="bank-knowledge-mappings">
-                {knowledgeCategories.map((source) => (
-                  <label key={source}>
-                    {source}
-                    <select
-                      value={knowledgeCategoryMap[source] || ''}
-                      onChange={(e) =>
-                        setKnowledgeCategoryMap((current) => ({ ...current, [source]: e.target.value }))
-                      }
-                    >
-                      <option value="">Ignorer</option>
-                      {categories
-                        .filter((category) => category.active && category.kind === 'expense')
-                        .map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {displayText(category.name)}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              <small>
-                {knowledgeRows.length} exemples lus. Seules les marques et catégories sont mémorisées, jamais
-                les montants, dates, lieux ou noms.
-              </small>
-              <button
-                className="secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => void importMerchantKnowledge()}
-              >
-                {busy ? 'Enregistrement…' : 'Ajouter à la mémoire du foyer'}
-              </button>
-            </>
-          )}
-          {merchantRules.length > 0 && (
-            <div className="bank-knowledge-rules">
-              {merchantRules.map((rule) => (
-                <div key={ruleKey(rule)}>
-                  <span>
-                    <b>
-                      {displayText(rule.merchant_label)}
-                      {rule.amount_cents ? ` ≈ ${fmt(rule.amount_cents)}` : ''}
-                    </b>
-                    <small>
-                      {categories.find((category) => category.id === rule.category_id)?.name || 'Catégorie'}
-                      {rule.subcategory_id
-                        ? ` · ${subcategories.find((item) => item.id === rule.subcategory_id)?.name || ''}`
-                        : ''}{' '}
-                      · {rule.sample_count} exemple{rule.sample_count === 1 ? '' : 's'}
-                    </small>
-                  </span>
-                  <button
-                    className="textbtn"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void forgetMerchantRule(rule)}
-                    aria-label={displayText(`Oublier ${rule.merchant_label}`)}
-                  >
-                    Oublier
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </details>
+        <MerchantKnowledgeImport
+          householdId={householdId}
+          userId={userId}
+          categories={categories}
+          subcategories={subcategories}
+          merchantRules={merchantRules}
+          setMerchantRules={setMerchantRules}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+          setNotice={setNotice}
+        />
       )}
       {accountSection === 'settings' && accounts.length > 0 && (
         <section className="card product-panel">
@@ -2073,7 +1807,7 @@ export default function HouseholdBankingPage({
               <input
                 type="date"
                 required={Boolean(newBalance.trim())}
-                max={localDate()}
+                max={localToday()}
                 value={newBalanceDate}
                 onChange={(e) => setNewBalanceDate(e.target.value)}
               />
@@ -2099,6 +1833,7 @@ export default function HouseholdBankingPage({
             month={operationsMonth}
             setMonth={setOperationsMonth}
             onEdit={onEditEntry}
+            onLearn={onLearn}
             onChanged={async () => {
               await onImported();
               await refresh();
@@ -2108,125 +1843,18 @@ export default function HouseholdBankingPage({
       )}
 
       {accountSection === 'settings' && (
-        <section className="bank-danger-zone" aria-labelledby="bank-danger-title">
-          <div className="bank-danger-heading">
-            <span className="bank-danger-icon">
-              <Trash2 size={18} />
-            </span>
-            <div>
-              <span className="overline">Zone sensible</span>
-              <h2 id="bank-danger-title">Supprimer des données bancaires</h2>
-              <p>Ces actions retirent aussi du bilan les opérations importées concernées.</p>
-            </div>
-          </div>
-          {!cleanupOpen ? (
-            <button className="bank-danger-button" type="button" onClick={() => setCleanupOpen(true)}>
-              Gérer les suppressions
-            </button>
-          ) : (
-            <div className="bank-cleanup-form">
-              <label>
-                Période
-                <select value={cleanupMonth} onChange={(e) => setCleanupMonth(e.target.value)}>
-                  <option value="">Tout l’historique</option>
-                  {[
-                    ...new Set([
-                      localDate().slice(0, 7),
-                      ...transactions.map((row) => row.transaction_date.slice(0, 7)),
-                    ]),
-                  ]
-                    .sort((a, b) => b.localeCompare(a))
-                    .map((month) => (
-                      <option key={month} value={month}>
-                        {new Date(`${month}-01T12:00:00`).toLocaleDateString(appLocale(), {
-                          month: 'long',
-                          year: 'numeric',
-                        })}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {isHouseholdOwner && (
-                <label>
-                  Portée
-                  <select
-                    value={cleanupScope}
-                    onChange={(e) => {
-                      setCleanupScope(e.target.value as 'mine' | 'household');
-                      setCleanupAccountId('');
-                    }}
-                  >
-                    <option value="mine">Comptes gérés par moi</option>
-                    <option value="household">Tout le foyer</option>
-                  </select>
-                </label>
-              )}
-              <label>
-                Compte
-                <select value={cleanupAccountId} onChange={(e) => setCleanupAccountId(e.target.value)}>
-                  <option value="">Tous les comptes de la portée</option>
-                  {accounts
-                    .filter((account) => cleanupScope === 'household' || account.owner_user_id === userId)
-                    .map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {displayText(account.name)} · {account.source_name || typeName(account.account_type)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <div className="bank-cleanup-explainer">
-                {cleanupMonth ? (
-                  <>
-                    Supprime les opérations du mois choisi et leurs lignes importées dans le bilan. Les
-                    comptes restent en place. Un solde daté de ce mois sera effacé.
-                  </>
-                ) : (
-                  <>
-                    Réinitialise les comptes, soldes, opérations importées et lignes liées à la portée choisie
-                    {cleanupAccountId ? ' pour ce compte' : ' pour tous ces comptes'}.
-                  </>
-                )}
-              </div>
-              <label>
-                Pour confirmer, saisissez <b>{cleanupMonth ? 'supprimer' : 'réinitialiser'}</b>
-                <input
-                  value={cleanupConfirm}
-                  onChange={(e) => setCleanupConfirm(e.target.value)}
-                  autoComplete="off"
-                  placeholder={displayText(cleanupMonth ? 'supprimer' : 'réinitialiser')}
-                />
-              </label>
-              <div className="bank-cleanup-actions">
-                <button
-                  className="bank-danger-button"
-                  type="button"
-                  disabled={busy || cleanupConfirm !== (cleanupMonth ? 'supprimer' : 'réinitialiser')}
-                  onClick={() => void cleanBankData()}
-                >
-                  <Trash2 size={15} />
-                  {busy ? 'Suppression…' : cleanupMonth ? 'Supprimer la période' : 'Tout réinitialiser'}
-                </button>
-                <button
-                  className="secondary"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setCleanupOpen(false);
-                    setCleanupConfirm('');
-                  }}
-                >
-                  Annuler
-                </button>
-              </div>
-              <small>
-                {isHouseholdOwner && cleanupScope === 'household'
-                  ? 'En tant que propriétaire, vous agissez sur tous les comptes du foyer.'
-                  : 'Vous agissez sur les comptes que vous gérez dans l’application.'}{' '}
-                Cette suppression est définitive.
-              </small>
-            </div>
-          )}
-        </section>
+        <BankDataCleanup
+          householdId={householdId}
+          userId={userId}
+          isHouseholdOwner={isHouseholdOwner}
+          accounts={accounts}
+          months={transactions.map((row) => row.transaction_date.slice(0, 7))}
+          onDeleted={refresh}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+          setNotice={setNotice}
+        />
       )}
     </div>
   );

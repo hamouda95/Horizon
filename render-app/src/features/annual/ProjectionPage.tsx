@@ -17,6 +17,8 @@ import {
   type ProjectionYear,
 } from './projection';
 
+// Page « Projet long terme » : compare achat et location année par année. Une estimation, pas un conseil financier.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), {
     style: 'currency',
