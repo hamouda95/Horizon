@@ -249,3 +249,4 @@ body *{text-transform:none!important}
 .forecast-page .entry-form>label{margin:12px 0}
 @media(max-width:560px){.forecast-page .module-table :is(th,td):is(:nth-child(3),:nth-child(4)){display:none}.forecast-page .module-table :is(th,td){padding-inline:6px}.forecast-detail ul{padding-inline-start:4px}.forecast-page .forecast-month{text-align:start}}
 @media(max-width:560px){.forecast-page .forecast-detail>td{padding-inline:0}.forecast-detail ul{max-width:calc(100vw - 80px)}.forecast-detail li>span:last-child{white-space:nowrap}}
+.person-switch{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;max-width:100%}.person-switch button{min-height:36px;padding:0 14px;border:0;border-radius:7px;background:none;color:var(--muted);font:inherit;cursor:pointer}.person-switch button.selected{background:var(--ink);color:var(--surface);font-weight:600}.bar-members{background:#8a7bb0}

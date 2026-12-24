@@ -26,7 +26,7 @@ it('juge la fraîcheur d’après le relevé du compte et reconnaît un virement
  expect(run([...wage,e('VIR SEPA RECU',12000,'2026-09-11',{kind:'income',flowType:'review',acc:'b'}),e('X',500,'2026-12-20')]).map(f=>[f.amount,f.confidence])).toEqual([[270000,'sure']]);
  expect(run(wage.slice(2)).map(f=>f.confidence)).toEqual(['possible']);
 });
-const item=(x:Partial<FixedItem>):FixedItem=>({id:'i',source:'saved',kind:'expense',label:'x',categoryId:'c',amount:1000,cadence:'monthly',start:'2027-01',end:null,matchKey:null,...x});
+const item=(x:Partial<FixedItem>):FixedItem=>({id:'i',source:'saved',kind:'expense',label:'x',categoryId:'c',amount:1000,cadence:'monthly',start:'2027-01',end:null,matchKey:null,personId:null,betweenMembers:false,...x});
 const line=(x:Partial<BudgetLine>):BudgetLine=>({id:'l',year:2027,category_id:'c',subcategory_id:null,label:'l',amount_cents:5000,cadence:'monthly',start_month:1,end_month:12,target_cents:null,origin:'estimate',note:'',...x});
 it('n’ajoute au fixe que la part du budget qui ne le contient pas déjà',()=>{
  const months=forecastMonths([item({kind:'income',categoryId:'s',amount:20000}),item({}),item({categoryId:'z',amount:700})],[line({}),line({id:'b',category_id:'bebe',amount_cents:3000,start_month:2})],null,'2027-01',2);
@@ -37,7 +37,7 @@ it('respecte début, fin et rythme annuel, et se rabat sur l’historique sans b
  expect(months.map(m=>[m.fixed,m.variable,m.basis])).toEqual([[0,10000,'history'],[1000,9000,'history'],[9000,1000,'history']]);
 });
 it('laisse la correction du foyer remplacer la détection, même si le montant bouge un peu',()=>{
- const found=run(['2026-10-18','2026-11-18','2026-12-18'].map(d=>e('PRLV TELECOM',1999,d))),saved=(x:Partial<ForecastItem>):ForecastItem=>({id:'s',kind:'expense',label:'Box',category_id:null,amount_cents:2100,cadence:'monthly',start_month:'2027-01-01',end_month:null,match_key:'expense|telecom|1',status:'active',...x});
+ const found=run(['2026-10-18','2026-11-18','2026-12-18'].map(d=>e('PRLV TELECOM',1999,d))).map(d=>({...d,personId:null,betweenMembers:false})),saved=(x:Partial<ForecastItem>):ForecastItem=>({id:'s',kind:'expense',label:'Box',category_id:null,amount_cents:2100,cadence:'monthly',start_month:'2027-01-01',end_month:null,match_key:'expense|telecom|1',status:'active',person_id:null,between_members:false,...x});
  expect(fixedItems([],found,'2027-01').fixed[0].source).toBe('detected');expect(fixedItems([saved({})],found,'2027-01').fixed.map(f=>f.label)).toEqual(['Box']);expect(fixedItems([saved({status:'ignored'})],found,'2027-01').fixed).toEqual([]);
 });
 it('prend la médiane de trois mois complets',()=>{expect(usualSpending([e('a',100,'2026-11-02'),e('a',900,'2026-10-02'),e('a',300,'2026-09-02'),e('a',5000,'2026-12-02')],'2026-12')).toBe(300);expect(usualSpending([],'2026-12')).toBeNull()});
