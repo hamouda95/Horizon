@@ -85,6 +85,7 @@ export function useHouseholdData(userId:string,modal:string,tab:string,setModal:
    .on('postgres_changes',{event:'*',schema:'public',table:'household_obligations',filter:`household_id=eq.${householdId}`},refresh)
    .on('postgres_changes',{event:'*',schema:'public',table:'household_obligation_settlements',filter:`household_id=eq.${householdId}`},refresh)
    .on('postgres_changes',{event:'*',schema:'public',table:'household_budget_lines',filter:`household_id=eq.${householdId}`},refresh)
+   .on('postgres_changes',{event:'*',schema:'public',table:'household_forecast_items',filter:`household_id=eq.${householdId}`},refresh)
    .on('postgres_changes',{event:'*',schema:'public',table:'household_projections',filter:`household_id=eq.${householdId}`},refresh)
    .on('postgres_changes',{event:'*',schema:'public',table:'household_documents',filter:`household_id=eq.${householdId}`},refresh)
    .on('postgres_changes',{event:'*',schema:'public',table:'subcategories',filter:`household_id=eq.${householdId}`},refresh)

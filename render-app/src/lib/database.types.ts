@@ -366,6 +366,51 @@ export type Database = {
         }
         Relationships: []
       }
+      household_forecast_items: {
+        Row: {
+          amount_cents: number
+          cadence: string
+          category_id: string | null
+          created_at: string
+          end_month: string | null
+          household_id: string
+          id: string
+          kind: string
+          label: string
+          match_key: string | null
+          start_month: string
+          status: string
+        }
+        Insert: {
+          amount_cents: number
+          cadence?: string
+          category_id?: string | null
+          created_at?: string
+          end_month?: string | null
+          household_id: string
+          id?: string
+          kind: string
+          label: string
+          match_key?: string | null
+          start_month: string
+          status?: string
+        }
+        Update: {
+          amount_cents?: number
+          cadence?: string
+          category_id?: string | null
+          created_at?: string
+          end_month?: string | null
+          household_id?: string
+          id?: string
+          kind?: string
+          label?: string
+          match_key?: string | null
+          start_month?: string
+          status?: string
+        }
+        Relationships: []
+      }
       household_projections: {
         Row: { household_id: string; parameters: Json; updated_at: string }
         Insert: { household_id: string; parameters: Json; updated_at?: string }

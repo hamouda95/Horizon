@@ -8779,5 +8779,125 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
  "{0} sur {1}": {
   "en": "{0} of {1}",
   "ar": "{0} من {1}"
+ },
+ "+ Ajouter une prévision": {
+  "en": "+ Add a forecast",
+  "ar": "+ إضافة توقع"
+ },
+ "Ajouter une prévision": {
+  "en": "Add a forecast",
+  "ar": "إضافة توقع"
+ },
+ "Modifier la prévision": {
+  "en": "Edit the forecast",
+  "ar": "تعديل التوقع"
+ },
+ "{0} mois à venir": {
+  "en": "{0} coming months",
+  "ar": "{0} أشهر قادمة"
+ },
+ "Revenus fixes par mois": {
+  "en": "Fixed income per month",
+  "ar": "الدخل الثابت شهريًا"
+ },
+ "Dépenses fixes par mois": {
+  "en": "Fixed spending per month",
+  "ar": "المصاريف الثابتة شهريًا"
+ },
+ "Reste moyen par mois": {
+  "en": "Average left per month",
+  "ar": "متوسط المتبقي شهريًا"
+ },
+ "Cumul sur la période": {
+  "en": "Total over the period",
+  "ar": "المجموع خلال الفترة"
+ },
+ "Relevés à mettre à jour": {
+  "en": "Statements to update",
+  "ar": "كشوف تحتاج إلى تحديث"
+ },
+ "Les prévisions s’appuient sur des relevés anciens :": {
+  "en": "The forecast relies on old statements:",
+  "ar": "تعتمد التوقعات على كشوف قديمة:"
+ },
+ "À confirmer": {
+  "en": "To confirm",
+  "ar": "للتأكيد"
+ },
+ "Vus récemment, mais pas encore comptés": {
+  "en": "Seen recently, but not counted yet",
+  "ar": "ظهرت مؤخرًا ولم تُحتسب بعد"
+ },
+ "Revenus fixes": {
+  "en": "Fixed income",
+  "ar": "الدخل الثابت"
+ },
+ "Dépenses fixes": {
+  "en": "Fixed spending",
+  "ar": "المصاريف الثابتة"
+ },
+ "Dépenses variables": {
+  "en": "Variable spending",
+  "ar": "المصاريف المتغيرة"
+ },
+ "Cumul": {
+  "en": "Running total",
+  "ar": "المجموع التراكمي"
+ },
+ "À partir de {0}": {
+  "en": "From {0}",
+  "ar": "ابتداءً من {0}"
+ },
+ "Jusqu’à {0}": {
+  "en": "Until {0}",
+  "ar": "حتى {0}"
+ },
+ "Confirmé": {
+  "en": "Confirmed",
+  "ar": "مؤكد"
+ },
+ "{0} mois constaté": {
+  "en": "seen in {0} month",
+  "ar": "لوحظ في {0} شهر"
+ },
+ "{0} mois constatés": {
+  "en": "seen in {0} months",
+  "ar": "لوحظ في {0} أشهر"
+ },
+ "Rétablir": {
+  "en": "Restore",
+  "ar": "استعادة"
+ },
+ "Prévisions retirées": {
+  "en": "Removed forecasts",
+  "ar": "التوقعات المزالة"
+ },
+ "Aucune opération régulière trouvée.": {
+  "en": "No regular operation found.",
+  "ar": "لم يتم العثور على عمليات منتظمة."
+ },
+ "Dépenses variables, d’après le budget annuel": {
+  "en": "Variable spending, from the annual budget",
+  "ar": "المصاريف المتغيرة حسب الميزانية السنوية"
+ },
+ "Dépenses variables, d’après vos trois derniers mois": {
+  "en": "Variable spending, from your last three months",
+  "ar": "المصاريف المتغيرة حسب آخر ثلاثة أشهر"
+ },
+ "Dépenses variables non estimées": {
+  "en": "Variable spending not estimated",
+  "ar": "المصاريف المتغيرة غير مقدرة"
+ },
+ "Estimation d’après vos relevés et votre budget annuel. Un salaire versé en fin de mois compte pour le mois suivant.": {
+  "en": "Estimate based on your statements and annual budget. A salary paid at the end of a month counts for the next month.",
+  "ar": "تقدير حسب كشوفك وميزانيتك السنوية. الراتب المدفوع في نهاية الشهر يُحتسب للشهر التالي."
+ },
+ "Renseignez un nom, un montant et des mois valides.": {
+  "en": "Enter a name, an amount and valid months.",
+  "ar": "أدخل اسمًا ومبلغًا وأشهرًا صالحة."
+ },
+ "Dernier mois (facultatif)": {
+  "en": "Last month (optional)",
+  "ar": "الشهر الأخير (اختياري)"
  }
 };
