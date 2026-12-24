@@ -204,10 +204,6 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
   "en": "Expand all",
   "ar": "توسيع الكل"
  },
- "Tout replier": {
-  "en": "Collapse all",
-  "ar": "طي الكل"
- },
  "Filtres et recherche": {
   "en": "Filters and search",
   "ar": "التصفية والبحث"
@@ -959,10 +955,6 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
  "Sous-catégorie": {
   "en": "Subcategory",
   "ar": "الفئة الفرعية"
- },
- "Sans sous-catégorie": {
-  "en": "No subcategory",
-  "ar": "دون فئة فرعية"
  },
  "Personne concernée": {
   "en": "Person concerned",
@@ -8716,30 +8708,6 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
   "en": "My month",
   "ar": "شهري"
  },
- "Du total à la transaction": {
-  "en": "From the total to the transaction",
-  "ar": "من المجموع إلى العملية"
- },
- "Hors du reste du mois": {
-  "en": "Not counted in what is left",
-  "ar": "خارج المتبقي من الشهر"
- },
- "Écart avec le mois précédent": {
-  "en": "Change from the previous month",
-  "ar": "الفرق عن الشهر السابق"
- },
- "Écart avec le mois précédent à la même date": {
-  "en": "Change from the previous month at the same date",
-  "ar": "الفرق عن الشهر السابق في التاريخ نفسه"
- },
- "Par rapport au mois précédent": {
-  "en": "Compared with the previous month",
-  "ar": "مقارنة بالشهر السابق"
- },
- "Par rapport au mois précédent à la même date": {
-  "en": "Compared with the previous month at the same date",
-  "ar": "مقارنة بالشهر السابق في التاريخ نفسه"
- },
  "Hors du reste tant que leur nature n’est pas confirmée": {
   "en": "Not counted until their nature is confirmed",
   "ar": "لا تُحتسب حتى يتم تأكيد طبيعتها"
@@ -8899,5 +8867,69 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
  "Dernier mois (facultatif)": {
   "en": "Last month (optional)",
   "ar": "الشهر الأخير (اختياري)"
+ },
+ "Il vous reste": {
+  "en": "You have left",
+  "ar": "يتبقى لكم"
+ },
+ "Dépenses du quotidien": {
+  "en": "Everyday spending",
+  "ar": "المصاريف اليومية"
+ },
+ "Elles reviennent chaque mois.": {
+  "en": "They come back every month.",
+  "ar": "تتكرر كل شهر."
+ },
+ "Celles sur lesquelles vous pouvez agir.": {
+  "en": "The ones you can act on.",
+  "ar": "المصاريف التي يمكنكم التحكم فيها."
+ },
+ "Aucune dépense fixe repérée ce mois-ci.": {
+  "en": "No fixed spending found this month.",
+  "ar": "لم تُرصد مصاريف ثابتة هذا الشهر."
+ },
+ "Aucune dépense du quotidien ce mois-ci.": {
+  "en": "No everyday spending this month.",
+  "ar": "لا توجد مصاريف يومية هذا الشهر."
+ },
+ "Aucun revenu compté ce mois-ci.": {
+  "en": "No income counted this month.",
+  "ar": "لا يوجد دخل محتسب هذا الشهر."
+ },
+ "Pas encore vue ce mois-ci, non comptée": {
+  "en": "Not seen yet this month, not counted",
+  "ar": "لم تظهر بعد هذا الشهر، غير محتسبة"
+ },
+ "Autres mouvements": {
+  "en": "Other movements",
+  "ar": "حركات أخرى"
+ },
+ "Marquer comme dépense fixe": {
+  "en": "Mark as fixed spending",
+  "ar": "تصنيف كمصروف ثابت"
+ },
+ "Dépense fixe : cliquer pour la retirer": {
+  "en": "Fixed spending: click to remove",
+  "ar": "مصروف ثابت: انقر للإزالة"
+ },
+ "Budget dépassé de {0}": {
+  "en": "Over budget by {0}",
+  "ar": "تجاوز الميزانية بمقدار {0}"
+ },
+ "Reste {0} sur {1}": {
+  "en": "{0} left of {1}",
+  "ar": "يتبقى {0} من {1}"
+ },
+ "{0} achat": {
+  "en": "{0} purchase",
+  "ar": "{0} عملية شراء"
+ },
+ "{0} achats": {
+  "en": "{0} purchases",
+  "ar": "{0} مشتريات"
+ },
+ "Les deux flèches à côté d’une dépense la classent comme fixe, ou l’en retirent, pour tous les paiements semblables.": {
+  "en": "The two arrows next to an expense mark it as fixed, or remove it, for all similar payments.",
+  "ar": "السهمان بجانب المصروف يصنفانه كثابت أو يزيلانه، لجميع المدفوعات المشابهة."
  }
 };
