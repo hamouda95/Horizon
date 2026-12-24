@@ -1,4 +1,5 @@
--- Copie de la migration appliquée, archive hors du répertoire CLI.\ncreate table public.monthly_budgets (
+-- Copie de la migration appliquée, archive hors du répertoire CLI.
+create table public.monthly_budgets (
  id uuid primary key default gen_random_uuid(),
  household_id uuid not null references public.households(id) on delete cascade,
  month date not null check (extract(day from month)=1),

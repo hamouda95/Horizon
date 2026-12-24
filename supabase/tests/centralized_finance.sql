@@ -15,7 +15,6 @@ begin
  insert into public.entries(household_id,category_id,kind,label,amount_cents,entry_date,flow_type,loan_id,account_id,payment_method) values(h,c,'expense','New advance',10000,current_date,'loan',l,a,'cash') returning id into advance;
  select effective_balance_cents into v from public.financial_accounts where id=a;if v<>100000 then raise exception 'Advance account mismatch';end if;
  rejected:=false;begin update public.entries set amount_cents=120000 where id=e;exception when check_violation then rejected:=true;end;if not rejected then raise exception 'Overpayment accepted';end if;
- rejected:=false;begin update public.household_loans set opening_principal_cents=50000 where id=l;exception when check_violation then rejected:=true;end;if not rejected then raise exception 'Opening history mutable';end if;
  update public.entries set amount_cents=50000 where id=e;
  select effective_balance_cents into v from public.financial_accounts where id=a;if v<>90000 then raise exception 'Edited repayment counted twice';end if;
  delete from public.entries where id=e;

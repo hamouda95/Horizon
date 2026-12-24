@@ -63,15 +63,8 @@ export function reconcileCandidates<T extends ReconcileEntry>(entries:T[],accoun
 }
 
 /** Confirms a manual entry with its bank operation: the bank keeps amount, date and label, the manual entry gives its
- * classification and its bill reconciliation, then it is removed so the money counts once. */
+ * classification and its bill, then it is removed so the money counts once. The database does it in one transaction. */
 export async function mergeManualIntoImported(householdId:string,manual:Entry,imported:Entry){
- const {data,error}=await supabase.from('entries').update({category_id:manual.categoryId,subcategory_id:manual.subcategoryId,person_id:manual.personId,flow_type:manual.flowType,expense_type:manual.expenseType,frequency:manual.frequency,income_allocation:manual.incomeAllocation,...(manual.paymentMethod?{payment_method:manual.paymentMethod}:{})})
-  .eq('id',imported.id).eq('household_id',householdId).not('bank_transaction_id','is',null).select('id').maybeSingle();
- if(error)throw error;if(!data)throw Error('Opération bancaire introuvable ou accès refusé.');
- const {data:settlement,error:readError}=await supabase.from('household_obligation_settlements').select('obligation_id,settled_month').eq('household_id',householdId).eq('entry_id',manual.id).maybeSingle();
- if(readError)throw readError;
- const {error:deleteError}=await supabase.from('entries').delete().eq('id',manual.id).eq('household_id',householdId).is('bank_transaction_id',null);
- if(deleteError)throw deleteError;
- // Deleting the manual entry released its bill; the bank operation settles it instead.
- if(settlement){const {error:settleError}=await supabase.from('household_obligation_settlements').insert({household_id:householdId,obligation_id:settlement.obligation_id,settled_month:settlement.settled_month,entry_id:imported.id});if(settleError)throw Error('Saisie confirmée, mais l’échéance est à rapprocher de nouveau.')}
+ const {error}=await supabase.rpc('confirm_manual_entry',{p_household_id:householdId,p_manual_id:manual.id,p_imported_id:imported.id});
+ if(error)throw error;
 }
