@@ -4,7 +4,7 @@ import {ChevronRight,Repeat} from 'lucide-react';
 import {supabase} from '../../lib/client';
 import type {Entry} from '../../hooks/household-data';
 import type {CategoryBudget} from '../budget/recurring-budgets';
-import {detectRecurring} from '../forecast/recurring';
+import {detections} from '../forecast/forecast';
 import {appCurrency} from '../../lib/currency';
 import {appLocale} from '../../lib/locale';
 import {budgetMonth} from '../../lib/period';
@@ -23,15 +23,15 @@ const money=(n:number)=>format(n,2),round=(n:number)=>format(Math.round(n/100)*1
 const others:[GroupKey,string,string][]=[['refunds','Remboursements',''],['savings','Épargne et placements',''],['loans','Prêts et créances',''],['review','À vérifier','Hors du reste tant que leur nature n’est pas confirmée'],['transfers','Virements entre vos comptes','Ni dépense, ni revenu'],['planned','À venir','Pas encore réalisées']];
 
 export default function MonthPage({householdId,entries,month,setMonth,budgets,people,holders,person,setPerson,accountOf,onEdit,onChanged}:{householdId:string;entries:Entry[];month:string;setMonth:Dispatch<SetStateAction<string>>;budgets:CategoryBudget[];people:{id:string;name:string}[];holders:{id:string;name:string}[];person:string;setPerson:(id:string)=>void;accountOf:(entry:Entry)=>FilterAccount|undefined;onEdit:(entry:Entry)=>void;onChanged:()=>Promise<unknown>}){
- const today=localToday(),names=people.map(p=>p.name).join('|'),[open,setOpen]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const today=localToday(),[open,setOpen]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>setOpen(''),[month,person]);
- const detected=useMemo(()=>detectRecurring(entries,e=>accountOf(e)?.id,names.split('|'),today),[entries,accountOf,names,today]);
- const fixed=useMemo(()=>fixedExpenses(entries,detected),[entries,detected]);
  const ownerOf=useMemo(()=>(e:Entry)=>moneyOwner(e,accountOf(e)),[accountOf]);
  const own=useMemo(()=>person?entries.filter(e=>ownerOf(e)===person):entries,[entries,ownerOf,person]);
  const between=useMemo(()=>person?memberTransfers(entries,ownerOf,people):undefined,[entries,ownerOf,people,person]);
+ const detected=useMemo(()=>detections(entries,e=>accountOf(e)?.id,ownerOf,people,today).filter(d=>person||!d.betweenMembers),[entries,accountOf,ownerOf,people,person,today]);
+ const fixed=useMemo(()=>fixedExpenses(entries,detected,between),[entries,detected,between]);
  const {groups,result}=useMemo(()=>monthTree(own,month,today,id=>fixed.has(id),between),[own,month,today,fixed,between]);
- const paid=useMemo(()=>monthTree(entries,month,today,id=>fixed.has(id)).groups.fixed.entries,[entries,month,today,fixed]);
+ const paid=useMemo(()=>monthTree(entries,month,today,id=>fixed.has(id),between).groups.fixed.entries,[entries,month,today,fixed,between]);
  const mine=useMemo(()=>new Set(own.map(e=>e.id)),[own]),accountName=(e:Entry)=>{const a=accountOf(e);return a?a.source_name||a.name:''};
  const late=month<=today.slice(0,7)?lastStatements(entries,accountOf).filter(s=>s.date.slice(0,7)<month&&(!person||s.personId===person)):[];
  const shared=person?entries.filter(e=>ownerOf(e)===null&&budgetMonth(e)===month).length:0,members=groups.members;
@@ -45,7 +45,7 @@ export default function MonthPage({householdId,entries,month,setMonth,budgets,pe
   setBusy(false);
  }
  const ownerName=(id:string|null)=>{const name=people.find(p=>p.id===id)?.name.split(' ')[0];return name?' · '+displayText(name):''};
- const operation=(e:Entry)=>{const canFix=e.kind==='expense'&&e.flowType==='standard',isFixed=fixed.has(e.id);return <li key={e.id} className="simple-row"><button type="button" className="simple-main" title={displayText(e.label)} onClick={()=>onEdit(e)}><span className="month-label"><b>{displayText(shortLabel(e.label))}</b><small>{[day(e.date),displayText(e.subcategory||e.category),displayText(accountName(e))].filter(Boolean).map((t,i)=><span key={i}>{i>0&&' · '}<span>{t}</span></span>)}{!e.bankTransactionId&&<> · <span>Saisie manuelle</span></>}</small></span><strong className={e.kind==='income'?'positive':''}>{e.kind==='income'?'+':''}{money(e.kind==='income'?e.amount:Math.abs(signed(e)))}</strong></button>{canFix&&<button type="button" className={'fix-toggle'+(isFixed?' is-fixed':'')} disabled={busy} aria-pressed={isFixed} title={isFixed?'Dépense fixe : cliquer pour la retirer':'Marquer comme dépense fixe'} aria-label={isFixed?'Dépense fixe : cliquer pour la retirer':'Marquer comme dépense fixe'} onClick={()=>void setFixed(e,!isFixed)}><Repeat size={16}/></button>}</li>};
+ const operation=(e:Entry)=>{const canFix=e.kind==='expense'&&(e.flowType==='standard'||between?.has(e.id)),isFixed=fixed.has(e.id);return <li key={e.id} className="simple-row"><button type="button" className="simple-main" title={displayText(e.label)} onClick={()=>onEdit(e)}><span className="month-label"><b>{displayText(shortLabel(e.label))}</b><small>{[day(e.date),displayText(e.subcategory||e.category),displayText(accountName(e))].filter(Boolean).map((t,i)=><span key={i}>{i>0&&' · '}<span>{t}</span></span>)}{!e.bankTransactionId&&<> · <span>Saisie manuelle</span></>}</small></span><strong className={e.kind==='income'?'positive':''}>{e.kind==='income'?'+':''}{money(e.kind==='income'?e.amount:Math.abs(signed(e)))}</strong></button>{canFix&&<button type="button" className={'fix-toggle'+(isFixed?' is-fixed':'')} disabled={busy} aria-pressed={isFixed} title={isFixed?'Dépense fixe : cliquer pour la retirer':'Marquer comme dépense fixe'} aria-label={isFixed?'Dépense fixe : cliquer pour la retirer':'Marquer comme dépense fixe'} onClick={()=>void setFixed(e,!isFixed)}><Repeat size={16}/></button>}</li>};
  const folded=(key:string,title:string,hint:ReactNode,cents:string,rows:Entry[],meter?:ReactNode)=><li key={key}><button type="button" className="simple-main simple-fold" aria-expanded={open===key} onClick={()=>setOpen(open===key?'':key)}><ChevronRight size={16} className="month-chevron" aria-hidden/><span className="month-label"><b>{title}</b><small>{hint}</small>{meter}</span><strong>{cents}</strong></button>{open===key&&<ul className="simple-nested">{rows.map(operation)}</ul>}</li>;
  const category=(c:MonthCategory<Entry>)=>{
   // The ceiling covers the whole category, so its fixed part is taken off before comparing everyday spending.
