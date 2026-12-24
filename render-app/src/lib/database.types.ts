@@ -370,6 +370,7 @@ export type Database = {
         Row: {
           amount_cents: number
           cadence: string
+          between_members: boolean
           category_id: string | null
           created_at: string
           end_month: string | null
@@ -378,11 +379,13 @@ export type Database = {
           kind: string
           label: string
           match_key: string | null
+          person_id: string | null
           start_month: string
           status: string
         }
         Insert: {
           amount_cents: number
+          between_members?: boolean
           cadence?: string
           category_id?: string | null
           created_at?: string
@@ -392,11 +395,13 @@ export type Database = {
           kind: string
           label: string
           match_key?: string | null
+          person_id?: string | null
           start_month: string
           status?: string
         }
         Update: {
           amount_cents?: number
+          between_members?: boolean
           cadence?: string
           category_id?: string | null
           created_at?: string
@@ -406,6 +411,7 @@ export type Database = {
           kind?: string
           label?: string
           match_key?: string | null
+          person_id?: string | null
           start_month?: string
           status?: string
         }

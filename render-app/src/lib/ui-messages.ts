@@ -8736,6 +8736,38 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
   "en": "Savings and investments",
   "ar": "الادخار والاستثمارات"
  },
+ "Vue": {
+  "en": "View",
+  "ar": "العرض"
+ },
+ "Versé au foyer": {
+  "en": "Paid to the household",
+  "ar": "مدفوع للأسرة"
+ },
+ "Reçu du foyer": {
+  "en": "Received from the household",
+  "ar": "مستلم من الأسرة"
+ },
+ "Échanges avec le foyer": {
+  "en": "Exchanges with the household",
+  "ar": "التبادلات مع الأسرة"
+ },
+ "Virements entre membres : ils comptent ici, mais s’annulent dans la vue du foyer.": {
+  "en": "Transfers between members: they count here, but cancel out in the household view.",
+  "ar": "تحويلات بين الأفراد: تُحتسب هنا، لكنها تُلغى في عرض الأسرة."
+ },
+ "Les opérations sans compte ni personne n’apparaissent que dans la vue du foyer.": {
+  "en": "Operations with no account or person only appear in the household view.",
+  "ar": "العمليات بلا حساب ولا شخص تظهر فقط في عرض الأسرة."
+ },
+ "Ce mois est incomplet tant que ces relevés manquent :": {
+  "en": "This month is incomplete until these statements are imported:",
+  "ar": "هذا الشهر غير مكتمل ما دامت هذه الكشوفات ناقصة:"
+ },
+ "Virement entre membres": {
+  "en": "Transfer between members",
+  "ar": "تحويل بين الأفراد"
+ },
  "Virements entre vos comptes": {
   "en": "Transfers between your accounts",
   "ar": "تحويلات بين حساباتكم"

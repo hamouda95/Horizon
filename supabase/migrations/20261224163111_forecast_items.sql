@@ -11,6 +11,9 @@ create table public.household_forecast_items(
  start_month date not null check(extract(day from start_month)=1),
  end_month date check(extract(day from end_month)=1),
  match_key text check(char_length(match_key) between 1 and 200),
+ -- Holder of the money, for personal views; transfers between members never count for the household.
+ person_id uuid references public.household_people(id) on delete set null,
+ between_members boolean not null default false,
  status text not null default 'active' check(status in('active','ignored')),
  created_at timestamptz not null default now(),
  check(end_month is null or end_month>=start_month)
@@ -18,11 +21,14 @@ create table public.household_forecast_items(
 create unique index household_forecast_items_match_idx on public.household_forecast_items(household_id,match_key) where match_key is not null;
 create index household_forecast_items_household_idx on public.household_forecast_items(household_id);
 create index household_forecast_items_category_idx on public.household_forecast_items(category_id);
+create index household_forecast_items_person_idx on public.household_forecast_items(person_id);
 
 create function public.check_forecast_item_scope() returns trigger language plpgsql set search_path='' as $$
 begin
  if new.category_id is not null and not exists(select 1 from public.categories c where c.id=new.category_id and c.household_id=new.household_id and c.kind=new.kind) then
   raise exception 'Choisissez une catégorie de ce foyer.' using errcode='23514';end if;
+ if new.person_id is not null and not exists(select 1 from public.household_people p where p.id=new.person_id and p.household_id=new.household_id) then
+  raise exception 'Choisissez une personne de ce foyer.' using errcode='23514';end if;
  return new;
 end;
 $$;
