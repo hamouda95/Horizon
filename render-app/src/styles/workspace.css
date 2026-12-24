@@ -239,3 +239,12 @@ body *{text-transform:none!important}
 @media(max-width:700px){.month-row{gap:8px;padding-inline:4px}.month-row.level-1{padding-inline-start:14px}.month-row.level-2{padding-inline-start:26px}.month-row.level-3{padding-inline-start:38px}.month-share,.month-gap,.month-source{display:none}.month-row>strong{width:auto}}
 .month-operation.level-2{padding-inline-start:58px}.month-operation.level-3{padding-inline-start:82px}
 @media(max-width:700px){.month-operation.level-2{padding-inline-start:38px}.month-operation.level-3{padding-inline-start:50px}.month-gap-note{display:none}}
+.forecast-list ul,.forecast-detail ul,.forecast-ignored{list-style:none;margin:0;padding:0}.forecast-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.forecast-list li>strong{white-space:nowrap;font-variant-numeric:tabular-nums}.forecast-list small{color:var(--muted);font-size:12px;font-weight:400}
+.forecast-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.forecast-page .module-table td:last-child{display:table-cell;vertical-align:middle}.forecast-page td.negative{color:#a33b2e}[data-theme=dark] .forecast-page td.negative{color:#f0a698}
+.forecast-month{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}.forecast-month[aria-expanded=true]>.month-chevron{transform:rotate(90deg)}
+.forecast-detail li,.forecast-ignored li{display:flex;justify-content:space-between;gap:16px;padding:5px 0}.forecast-detail ul{padding-inline-start:24px;max-width:640px}
+.projection-form select{width:100%;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit;font:inherit}
+@media(max-width:900px){.forecast-columns{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.forecast-list li{flex-wrap:wrap;gap:8px}.forecast-list li>.month-label{flex-basis:100%}.forecast-list li>strong{margin-inline-end:auto}}
+.forecast-page .entry-form>label{margin:12px 0}
+@media(max-width:560px){.forecast-page .module-table :is(th,td):is(:nth-child(3),:nth-child(4)){display:none}.forecast-page .module-table :is(th,td){padding-inline:6px}.forecast-detail ul{padding-inline-start:4px}.forecast-page .forecast-month{text-align:start}}
+@media(max-width:560px){.forecast-page .forecast-detail>td{padding-inline:0}.forecast-detail ul{max-width:calc(100vw - 80px)}.forecast-detail li>span:last-child{white-space:nowrap}}

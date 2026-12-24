@@ -1,10 +1,11 @@
-import {ArrowDownLeft,ArrowUpRight,CalendarDays,CalendarRange,ListTree,ClipboardList,FolderOpen,Landmark,LayoutDashboard,Sparkles,Tags,Target,TrendingUp,Wallet} from 'lucide-react';
+import {ArrowDownLeft,ArrowUpRight,CalendarDays,CalendarRange,ListTree,Telescope,ClipboardList,FolderOpen,Landmark,LayoutDashboard,Sparkles,Tags,Target,TrendingUp,Wallet} from 'lucide-react';
 
 export const pageRegistry=[
  {name:'Vue d’ensemble',section:'ACCUEIL',icon:LayoutDashboard},
  {name:'Mon mois',section:'ACCUEIL',icon:ListTree},
  {name:'Budget',section:'ACCUEIL',icon:Wallet},
  {name:'Budget annuel',section:'ACCUEIL',icon:CalendarRange},
+ {name:'Prévisions',section:'ACCUEIL',icon:Telescope},
  {name:'Projet long terme',section:'ACCUEIL',icon:TrendingUp},
  {name:'Entrées d’argent',section:'OPÉRATIONS',icon:ArrowDownLeft},
  {name:'Sorties d’argent',section:'OPÉRATIONS',icon:ArrowUpRight},
@@ -29,7 +30,7 @@ export const pageDescriptions:Record<string,string>={
 export function normalizeNavigation(value:unknown):string[]{const seen=new Set<string>();const saved=Array.isArray(value)?value.map(x=>x==='Revenus'?'Entrées d’argent':x==='Dépenses'?'Sorties d’argent':x).filter((x):x is string=>typeof x==='string'&&defaultNavigation.includes(x)&&!seen.has(x)&&!!seen.add(x)):[];return [...saved,...defaultNavigation.filter(x=>!seen.has(x))]}
 export function moveNavigation(items:string[],from:string,to:string):string[]{const a=items.indexOf(from),b=items.indexOf(to);if(a<0||b<0||a===b)return items;const next=[...items];next.splice(a,1);next.splice(b,0,from);return next}
 
-export const pageRoutes:Record<string,string>={'Vue d’ensemble':'overview','Mon mois':'month','Budget':'budget','Budget annuel':'annual-budget','Projet long terme':'projection','Entrées d’argent':'income','Sorties d’argent':'expenses','Banque':'accounts','Prêts et créances':'loans','Échéances':'bills','Bilan':'reports','Catégories':'categories','Objectifs':'goals','Documents':'documents','Astuces':'insights'};
+export const pageRoutes:Record<string,string>={'Vue d’ensemble':'overview','Mon mois':'month','Budget':'budget','Budget annuel':'annual-budget','Prévisions':'forecast','Projet long terme':'projection','Entrées d’argent':'income','Sorties d’argent':'expenses','Banque':'accounts','Prêts et créances':'loans','Échéances':'bills','Bilan':'reports','Catégories':'categories','Objectifs':'goals','Documents':'documents','Astuces':'insights'};
 // The app opens on the expense register: adding a money-out entry is the most frequent task.
 export const landingPage='Sorties d’argent';
 export function pageFromHash(hash:string){const route=hash.replace(/^#\/?/,'').split('?')[0];return Object.keys(pageRoutes).find(page=>pageRoutes[page]===route)||landingPage}
