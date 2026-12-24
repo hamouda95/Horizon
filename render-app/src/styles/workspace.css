@@ -228,3 +228,14 @@ body *{text-transform:none!important}
 .projection-page .annual-note{min-width:180px}.projection-page .annual-note .flow-tag{display:block;white-space:normal;margin:1px 0}
 .annual-page .module-drawer label,.projection-form label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px}.annual-page .module-drawer :is(input,select),.projection-form input{width:100%;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:inherit;font:inherit}
 .projection-form fieldset .secondary{margin-top:10px}
+.month-tree ul{list-style:none;margin:0;padding:0}.month-tree li{border-top:1px solid var(--line)}.month-tree>ul>li:first-child{border-top:0}
+.month-row{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}.month-row:hover,.month-row:focus-visible{background:var(--soft)}
+.month-row.level-1{padding-inline-start:30px}.month-row.level-2{padding-inline-start:54px}.month-row.level-3{padding-inline-start:78px}.month-row.level-0 b{font-size:15px}
+.month-chevron{flex:none;transition:transform .15s}.month-row[aria-expanded=true]>.month-chevron{transform:rotate(90deg)}[dir=rtl] .month-row:not([aria-expanded=true])>.month-chevron{transform:scaleX(-1)}
+.month-label{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.month-label b{overflow-wrap:anywhere}.month-row small{color:var(--muted);font-size:12px}
+.month-share{width:170px;flex:none;display:flex;flex-direction:column;gap:4px}.month-gap{width:100px;flex:none;text-align:end;color:var(--muted);font-size:12px}
+.month-row>strong{width:120px;flex:none;text-align:end;font-variant-numeric:tabular-nums}.month-row>strong.positive{color:#2f7a55}[data-theme=dark] .month-row>strong.positive{color:#9fd3b2}
+.month-result{display:flex;justify-content:space-between;margin:0;padding:14px 10px 4px;border-top:2px solid var(--ink);font-size:16px}[data-theme=dark] .month-result{border-color:var(--line)}
+@media(max-width:700px){.month-row{gap:8px;padding-inline:4px}.month-row.level-1{padding-inline-start:14px}.month-row.level-2{padding-inline-start:26px}.month-row.level-3{padding-inline-start:38px}.month-share,.month-gap,.month-source{display:none}.month-row>strong{width:auto}}
+.month-operation.level-2{padding-inline-start:58px}.month-operation.level-3{padding-inline-start:82px}
+@media(max-width:700px){.month-operation.level-2{padding-inline-start:38px}.month-operation.level-3{padding-inline-start:50px}.month-gap-note{display:none}}

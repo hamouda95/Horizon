@@ -8711,5 +8711,73 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
  "Part maximale des revenus pour le crédit": {
   "en": "Maximum share of income for the loan",
   "ar": "الحصة القصوى من الدخل للقرض"
+ },
+ "Mon mois": {
+  "en": "My month",
+  "ar": "شهري"
+ },
+ "Du total à la transaction": {
+  "en": "From the total to the transaction",
+  "ar": "من المجموع إلى العملية"
+ },
+ "Hors du reste du mois": {
+  "en": "Not counted in what is left",
+  "ar": "خارج المتبقي من الشهر"
+ },
+ "Écart avec le mois précédent": {
+  "en": "Change from the previous month",
+  "ar": "الفرق عن الشهر السابق"
+ },
+ "Écart avec le mois précédent à la même date": {
+  "en": "Change from the previous month at the same date",
+  "ar": "الفرق عن الشهر السابق في التاريخ نفسه"
+ },
+ "Par rapport au mois précédent": {
+  "en": "Compared with the previous month",
+  "ar": "مقارنة بالشهر السابق"
+ },
+ "Par rapport au mois précédent à la même date": {
+  "en": "Compared with the previous month at the same date",
+  "ar": "مقارنة بالشهر السابق في التاريخ نفسه"
+ },
+ "Hors du reste tant que leur nature n’est pas confirmée": {
+  "en": "Not counted until their nature is confirmed",
+  "ar": "لا تُحتسب حتى يتم تأكيد طبيعتها"
+ },
+ "Ni dépense, ni revenu": {
+  "en": "Neither spending nor income",
+  "ar": "ليست مصروفًا ولا دخلًا"
+ },
+ "Pas encore réalisées": {
+  "en": "Not made yet",
+  "ar": "لم تتم بعد"
+ },
+ "Aucune opération sur ce mois.": {
+  "en": "No operation this month.",
+  "ar": "لا توجد عمليات في هذا الشهر."
+ },
+ "Relevé bancaire": {
+  "en": "Bank statement",
+  "ar": "كشف البنك"
+ },
+ "Saisie manuelle": {
+  "en": "Manual entry",
+  "ar": "إدخال يدوي"
+ },
+ "Épargne et placements": {
+  "en": "Savings and investments",
+  "ar": "الادخار والاستثمارات"
+ },
+ "Virements entre vos comptes": {
+  "en": "Transfers between your accounts",
+  "ar": "تحويلات بين حساباتكم"
+ },
+ "À venir": {
+  "en": "Upcoming",
+  "ar": "قادمة"
+ },
+ "{0} sur {1}": {
+  "en": "{0} of {1}",
+  "ar": "{0} من {1}"
  }
 };
