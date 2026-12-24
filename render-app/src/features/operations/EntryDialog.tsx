@@ -41,9 +41,10 @@ export default function EntryDialog({accountId='',setAccountId=()=>{},accounts=[
    <button type="button" disabled={!!editingId} className={kind==='income'?'selected':''} onClick={()=>{setKind('income');setCategory('');setSubcategoryId('')}}>Entrée d’argent</button>
   </div>
   <div className="entry-form-main">
-   <label className="entry-amount">Montant (€)<input required autoFocus={!editingId} inputMode="decimal" type="number" min="0.01" max="1000000000" step="0.01" placeholder="0,00" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
-   <label>Date<input required type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
+   <label className="entry-amount">Montant (€)<input required disabled={imported} autoFocus={!editingId} inputMode="decimal" type="number" min="0.01" max="1000000000" step="0.01" placeholder="0,00" value={amount} onChange={event=>setAmount(event.target.value)}/></label>
+   <label>Date<input required disabled={imported} type="date" value={date} onChange={event=>setDate(event.target.value)}/></label>
   </div>
+  {imported&&<p className="field-help">Le montant et la date viennent du relevé bancaire, qui fait foi.</p>}
   <label>Libellé<input required maxLength={100} placeholder="Ex. Courses de la semaine" value={label} onChange={event=>setLabel(event.target.value)} onBlur={()=>{if(!category&&label.trim())onLabelSettled?.(label)}}/></label>
   {pickerCategories?<CategoryPicker label="Catégorie" required categories={pickerCategories} subcategories={pickerSubcategories||[]} value={{categoryId:pickerCategories.find(c=>c.name===category)?.id||null,subcategoryId:subcategoryId||null}} onChange={v=>{setCategory(v.category);setSubcategoryId(v.subcategoryId||'')}}/>:<div className="formgrid">
    <label>Catégorie<select required value={category} onChange={event=>{setCategory(event.target.value);setSubcategoryId('')}}><option value="">Choisir</option>{categories.map(value=><option key={value} value={value}>{displayText(value)}</option>)}</select></label>

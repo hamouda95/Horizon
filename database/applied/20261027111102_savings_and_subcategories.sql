@@ -1,4 +1,5 @@
--- Copie de la migration appliquée ; archive hors du répertoire CLI.\nalter table public.households add column savings_rate_bps integer check (savings_rate_bps between 0 and 10000);
+-- Copie de la migration appliquée ; archive hors du répertoire CLI.
+alter table public.households add column savings_rate_bps integer check (savings_rate_bps between 0 and 10000);
 create table public.subcategories (
  id uuid primary key default gen_random_uuid(),
  category_id uuid not null,

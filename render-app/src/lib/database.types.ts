@@ -315,6 +315,63 @@ export type Database = {
           },
         ]
       }
+      household_budget_lines: {
+        Row: {
+          amount_cents: number
+          cadence: string
+          category_id: string
+          created_at: string
+          end_month: number
+          household_id: string
+          id: string
+          label: string
+          note: string
+          origin: string
+          start_month: number
+          subcategory_id: string | null
+          target_cents: number | null
+          year: number
+        }
+        Insert: {
+          amount_cents: number
+          cadence: string
+          category_id: string
+          created_at?: string
+          end_month?: number
+          household_id: string
+          id?: string
+          label: string
+          note?: string
+          origin?: string
+          start_month?: number
+          subcategory_id?: string | null
+          target_cents?: number | null
+          year: number
+        }
+        Update: {
+          amount_cents?: number
+          cadence?: string
+          category_id?: string
+          created_at?: string
+          end_month?: number
+          household_id?: string
+          id?: string
+          label?: string
+          note?: string
+          origin?: string
+          start_month?: number
+          subcategory_id?: string | null
+          target_cents?: number | null
+          year?: number
+        }
+        Relationships: []
+      }
+      household_projections: {
+        Row: { household_id: string; parameters: Json; updated_at: string }
+        Insert: { household_id: string; parameters: Json; updated_at?: string }
+        Update: { household_id?: string; parameters?: Json; updated_at?: string }
+        Relationships: []
+      }
       household_documents: {
         Row: {
           created_at: string
@@ -844,6 +901,10 @@ export type Database = {
       bulk_manage_entries: { Args: { p_household_id: string; p_entry_ids: string[]; p_action: string; p_value?: string | null }; Returns: number }
 
       merge_import_accounts: { Args: { p_source_id: string; p_target_id: string }; Returns: Json }
+      confirm_manual_entry: {
+        Args: { p_household_id: string; p_imported_id: string; p_manual_id: string }
+        Returns: string
+      }
       configure_household: {
         Args: { p_household_id: string | null; p_name: string; p_income_types: Json; p_expense_types: Json; p_people: Json }
         Returns: string

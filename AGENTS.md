@@ -12,7 +12,7 @@ Application de budget de foyer en français : React 19 + TypeScript + Vite 8 (`r
 - `app/Budget.tsx` : coquille de l'app (navigation, pages, dialogues). Gros fichier : chercher avec `grep -o` plutôt que le lire en entier.
 - `lib/` : `client.ts` (Supabase), `database.types.ts`, `money.ts` (centimes), `dates.ts`, `period.ts`, `flow.ts` (natures d'opération), `finance-engine.ts`.
 - `hooks/useHouseholdData.ts` : chargement et temps réel des données du foyer ; type `Entry` dans `hooks/household-data.ts`.
-- `features/<domaine>/` : une page par dossier avec ses tests — `overview`, `operations` (registre, actions groupées par lots de 500 dans `bulk.ts`), `banking` (import de relevés, comptes), `classification` (règles « libellé contient → catégorie » dans `household_merchant_rules`, `rule-application.ts` ; dictionnaire `reference-data.ts` et suggestions automatiques locales `local-suggestions.ts` / `AiCategorizationPanel.tsx`, voir `docs/ia-categorisation.md`), `budget`, `categories`, `household`, `security` (double authentification TOTP, force du mot de passe ; la migration `mfa_required` exige le niveau aal2 dès qu’un facteur est vérifié), `obligations`, `goals`, `documents`, `loans`, `reports`.
+- `features/<domaine>/` : une page par dossier avec ses tests — `overview`, `annual` (budget annuel par poste `annual-budget.ts`, projection long terme `projection.ts`), `operations` (registre, actions groupées par lots de 500 dans `bulk.ts`), `banking` (import de relevés, comptes), `classification` (règles « libellé contient → catégorie » dans `household_merchant_rules`, `rule-application.ts` ; dictionnaire `reference-data.ts` et suggestions automatiques locales `local-suggestions.ts` / `AiCategorizationPanel.tsx`, voir `docs/ia-categorisation.md`), `budget`, `categories`, `household`, `security` (double authentification TOTP, force du mot de passe ; la migration `mfa_required` exige le niveau aal2 dès qu’un facteur est vérifié), `obligations`, `goals`, `documents`, `loans`, `reports`.
 - Langues et devise : dictionnaire `lib/ui-messages.ts` (clé = texte français, `en` et `ar` ; clés à `{0}`, `{1}` = messages composés). `lib/dom-translation.ts` traduit à l'affichage tout texte, infobulle et placeholder présent dans le dictionnaire, sans toucher à la mise en page ; tout nouveau texte visible doit y être ajouté (`[data-i18n-skip]` pour l'exclure). Montants avec `appCurrency()` (`lib/currency.ts`), jamais `'EUR'` en dur ; écrire « (€) » dans les libellés, le symbole est remplacé. En dev, `?lang=en` ou `?lang=ar` prévisualise une langue.
 - `components/` : UI partagée (`ModuleUI.tsx`, `PeriodControl.tsx`, `Charts.tsx`). `styles/` : CSS.
 
@@ -21,6 +21,10 @@ Application de budget de foyer en français : React 19 + TypeScript + Vite 8 (`r
 - Migrations dans `supabase/migrations/` (appliquées en production), tests SQL dans `supabase/tests/`.
 - Montants toujours en centimes entiers. Toute table est scopée par `household_id` avec RLS.
 - Une migration doit être appliquée avant le frontend qui l'utilise. Préférer des changements côté interface quand c'est possible.
+
+- Le relevé bancaire fait foi : montant, date et sens d’une opération liée à la banque sont verrouillés (trigger `check_entry_matches_bank`). Une saisie manuelle se confirme par la RPC `confirm_manual_entry`.
+- `supabase/tests/local/run.sh` reconstruit la base sur un Postgres local vide et lance tous les tests SQL.
+- Le dépôt est public : aucune donnée réelle du foyer dans le code, les tests ou la documentation.
 
 ## Règles de travail
 

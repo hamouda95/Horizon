@@ -8203,5 +8203,513 @@ export const uiMessages:Record<string,{en:string;ar:string}>={
  "Voir les {0} catégories →": {
   "en": "See all {0} categories →",
   "ar": "عرض الفئات الـ{0} ←"
+ },
+ "Budget annuel": {
+  "en": "Annual budget",
+  "ar": "الميزانية السنوية"
+ },
+ "Projet long terme": {
+  "en": "Long-term plan",
+  "ar": "مشروع طويل الأمد"
+ },
+ "Appliquer aux plafonds": {
+  "en": "Apply to limits",
+  "ar": "تطبيق على السقوف"
+ },
+ "+ Ajouter un poste": {
+  "en": "+ Add an item",
+  "ar": "+ إضافة بند"
+ },
+ "Ajouter un poste": {
+  "en": "Add an item",
+  "ar": "إضافة بند"
+ },
+ "Modifier le poste": {
+  "en": "Edit the item",
+  "ar": "تعديل البند"
+ },
+ "Total prévu sur l’année": {
+  "en": "Planned for the year",
+  "ar": "المتوقع للسنة"
+ },
+ "Prévu ce mois": {
+  "en": "Planned this month",
+  "ar": "المتوقع هذا الشهر"
+ },
+ "Dépensé ce mois": {
+  "en": "Spent this month",
+  "ar": "المصروف هذا الشهر"
+ },
+ "Marge depuis janvier": {
+  "en": "Margin since January",
+  "ar": "الهامش منذ يناير"
+ },
+ "Relevés bancaires, puis saisies manuelles en attente": {
+  "en": "Bank statements, then pending manual entries",
+  "ar": "كشوف البنك ثم الإدخالات اليدوية المعلقة"
+ },
+ "Tant qu’elle est positive, l’année tient.": {
+  "en": "As long as it is positive, the year is on track.",
+  "ar": "ما دام موجبًا فالسنة ضمن الميزانية."
+ },
+ "Prévu et réel": {
+  "en": "Planned and actual",
+  "ar": "المتوقع والفعلي"
+ },
+ "Mois par mois": {
+  "en": "Month by month",
+  "ar": "شهرًا بشهر"
+ },
+ "Postes": {
+  "en": "Items",
+  "ar": "البنود"
+ },
+ "Poste": {
+  "en": "Item",
+  "ar": "البند"
+ },
+ "Économies": {
+  "en": "Savings",
+  "ar": "التوفير"
+ },
+ "Ajoutez un premier poste pour préparer cette année.": {
+  "en": "Add a first item to plan this year.",
+  "ar": "أضف أول بند لتحضير هذه السنة."
+ },
+ "Dépensé": {
+  "en": "Spent",
+  "ar": "المصروف"
+ },
+ "Reste cumulé": {
+  "en": "Cumulative left",
+  "ar": "المتبقي التراكمي"
+ },
+ "Semaine": {
+  "en": "Week",
+  "ar": "الأسبوع"
+ },
+ "semaine par semaine": {
+  "en": "week by week",
+  "ar": "أسبوعًا بأسبوع"
+ },
+ "Remarque": {
+  "en": "Note",
+  "ar": "ملاحظة"
+ },
+ "Origine": {
+  "en": "Source",
+  "ar": "المصدر"
+ },
+ "Montant actuel": {
+  "en": "Current amount",
+  "ar": "المبلغ الحالي"
+ },
+ "Cible": {
+  "en": "Target",
+  "ar": "الهدف"
+ },
+ "Économie sur l’année": {
+  "en": "Saving over the year",
+  "ar": "التوفير خلال السنة"
+ },
+ "Indiquez une cible sur un poste pour mesurer l’économie possible.": {
+  "en": "Set a target on an item to measure the possible saving.",
+  "ar": "حدد هدفًا لبند لقياس التوفير الممكن."
+ },
+ "Par semaine": {
+  "en": "Per week",
+  "ar": "أسبوعيًا"
+ },
+ "Par mois": {
+  "en": "Per month",
+  "ar": "شهريًا"
+ },
+ "Une fois": {
+  "en": "Once",
+  "ar": "مرة واحدة"
+ },
+ "Connu": {
+  "en": "Known",
+  "ar": "معروف"
+ },
+ "Estimation": {
+  "en": "Estimate",
+  "ar": "تقدير"
+ },
+ "Nom du poste": {
+  "en": "Item name",
+  "ar": "اسم البند"
+ },
+ "Premier mois": {
+  "en": "First month",
+  "ar": "الشهر الأول"
+ },
+ "Dernier mois": {
+  "en": "Last month",
+  "ar": "الشهر الأخير"
+ },
+ "Cible d’économie (€)": {
+  "en": "Saving target (€)",
+  "ar": "هدف التوفير (€)"
+ },
+ "Poste enregistré.": {
+  "en": "Item saved.",
+  "ar": "تم حفظ البند."
+ },
+ "Poste supprimé.": {
+  "en": "Item deleted.",
+  "ar": "تم حذف البند."
+ },
+ "Plafonds mensuels mis à jour dans la page Budget.": {
+  "en": "Monthly limits updated on the Budget page.",
+  "ar": "تم تحديث السقوف الشهرية في صفحة الميزانية."
+ },
+ "Renseignez un nom, une catégorie et des montants valides.": {
+  "en": "Enter a name, a category and valid amounts.",
+  "ar": "أدخل اسمًا وفئة ومبالغ صالحة."
+ },
+ "Supprimer le poste « {0} » ?": {
+  "en": "Delete the item “{0}”?",
+  "ar": "حذف البند «{0}»؟"
+ },
+ "Remplacer les plafonds mensuels de {0} par ce budget ? Les plafonds déjà saisis pour ces catégories seront écrasés.": {
+  "en": "Replace the monthly limits of {0} with this budget? Limits already set for these categories will be overwritten.",
+  "ar": "استبدال السقوف الشهرية لسنة {0} بهذه الميزانية؟ سيتم استبدال السقوف المحددة سابقًا لهذه الفئات."
+ },
+ "Budget annuel indisponible.": {
+  "en": "Annual budget unavailable.",
+  "ar": "الميزانية السنوية غير متاحة."
+ },
+ "Le montant et la date viennent du relevé bancaire, qui fait foi.": {
+  "en": "The amount and date come from the bank statement, which prevails.",
+  "ar": "المبلغ والتاريخ من كشف البنك، وهو المرجع."
+ },
+ "Le montant, la date et le sens d’une opération bancaire viennent du relevé et ne peuvent pas être modifiés.": {
+  "en": "The amount, date and direction of a bank operation come from the statement and cannot be changed.",
+  "ar": "مبلغ وتاريخ واتجاه العملية البنكية من الكشف ولا يمكن تعديلها."
+ },
+ "virement entre vos comptes à confirmer": {
+  "en": "transfer between your accounts to confirm",
+  "ar": "تحويل بين حساباتكم للتأكيد"
+ },
+ "virements entre vos comptes à confirmer": {
+  "en": "transfers between your accounts to confirm",
+  "ar": "تحويلات بين حساباتكم للتأكيد"
+ },
+ "{0} sortis d’un compte et entrés dans un autre. Tant qu’ils ne sont pas classés, ils gonflent vos dépenses ou vos revenus.": {
+  "en": "{0} left one account and reached another. Until they are classified, they inflate your spending or income.",
+  "ar": "{0} خرجت من حساب ودخلت آخر. إلى أن تُصنف فهي تضخم مصاريفكم أو دخلكم."
+ },
+ "Tout classer": {
+  "en": "Classify all",
+  "ar": "تصنيف الكل"
+ },
+ "Classer": {
+  "en": "Classify",
+  "ar": "تصنيف"
+ },
+ "Classer ces {0} virements comme transferts internes ? Ils ne compteront plus ni comme dépenses, ni comme revenus.": {
+  "en": "Classify these {0} transfers as internal? They will no longer count as spending or income.",
+  "ar": "تصنيف هذه التحويلات ({0}) كتحويلات داخلية؟ لن تُحتسب بعد ذلك كمصاريف ولا كدخل."
+ },
+ "Modifier les hypothèses": {
+  "en": "Edit the assumptions",
+  "ar": "تعديل الفرضيات"
+ },
+ "Hypothèses enregistrées.": {
+  "en": "Assumptions saved.",
+  "ar": "تم حفظ الفرضيات."
+ },
+ "Chaque hypothèse doit être un nombre positif.": {
+  "en": "Each assumption must be a positive number.",
+  "ar": "يجب أن تكون كل فرضية رقمًا موجبًا."
+ },
+ "Renseignez vos hypothèses pour comparer l’achat et la location.": {
+  "en": "Enter your assumptions to compare buying and renting.",
+  "ar": "أدخل فرضياتك لمقارنة الشراء والإيجار."
+ },
+ "Estimation à partir de vos hypothèses, en euros de chaque année. Ce n’est ni une prévision certaine, ni un conseil financier.": {
+  "en": "Estimate based on your assumptions, in the money of each year. It is neither a certain forecast nor financial advice.",
+  "ar": "تقدير مبني على فرضياتك بأسعار كل سنة. ليس توقعًا مؤكدًا ولا نصيحة مالية."
+ },
+ "Épargne possible la première année, par mois": {
+  "en": "Possible monthly saving in the first year",
+  "ar": "التوفير الشهري الممكن في السنة الأولى"
+ },
+ "Achat possible avec crédit": {
+  "en": "Purchase possible with a loan",
+  "ar": "الشراء الممكن بقرض"
+ },
+ "Mensualité, assurance comprise": {
+  "en": "Monthly payment, insurance included",
+  "ar": "القسط الشهري مع التأمين"
+ },
+ "Patrimoine à la fin, avec crédit": {
+  "en": "Final wealth, with a loan",
+  "ar": "الثروة النهائية مع قرض"
+ },
+ "Patrimoine à la fin, dette déduite": {
+  "en": "Final wealth, net of debt",
+  "ar": "الثروة النهائية بعد خصم الدين"
+ },
+ "Patrimoine estimé selon chaque choix": {
+  "en": "Estimated wealth for each choice",
+  "ar": "الثروة المقدرة لكل خيار"
+ },
+ "Achat avec crédit": {
+  "en": "Buying with a loan",
+  "ar": "الشراء بقرض"
+ },
+ "Achat sans crédit": {
+  "en": "Buying without a loan",
+  "ar": "الشراء دون قرض"
+ },
+ "Rester locataire": {
+  "en": "Keep renting",
+  "ar": "البقاء مستأجرًا"
+ },
+ "Année d’achat possible": {
+  "en": "Possible purchase year",
+  "ar": "سنة الشراء الممكنة"
+ },
+ "Prix, frais compris": {
+  "en": "Price, fees included",
+  "ar": "السعر مع الرسوم"
+ },
+ "Emprunt": {
+  "en": "Amount borrowed",
+  "ar": "مبلغ القرض"
+ },
+ "Intérêts et assurance, au total": {
+  "en": "Total interest and insurance",
+  "ar": "إجمالي الفوائد والتأمين"
+ },
+ "Loyers payés": {
+  "en": "Rent paid",
+  "ar": "الإيجارات المدفوعة"
+ },
+ "Vos âges": {
+  "en": "Your ages",
+  "ar": "أعماركما"
+ },
+ "Événements": {
+  "en": "Events",
+  "ar": "الأحداث"
+ },
+ "Épargne avec crédit": {
+  "en": "Savings with a loan",
+  "ar": "المدخرات مع قرض"
+ },
+ "Dette restante": {
+  "en": "Remaining debt",
+  "ar": "الدين المتبقي"
+ },
+ "Patrimoine avec crédit": {
+  "en": "Wealth with a loan",
+  "ar": "الثروة مع قرض"
+ },
+ "Patrimoine sans crédit": {
+  "en": "Wealth without a loan",
+  "ar": "الثروة دون قرض"
+ },
+ "Patrimoine locataire": {
+  "en": "Wealth as a tenant",
+  "ar": "الثروة كمستأجر"
+ },
+ "Indicateur": {
+  "en": "Indicator",
+  "ar": "المؤشر"
+ },
+ "Après {0}": {
+  "en": "After {0}",
+  "ar": "بعد {0}"
+ },
+ "Voiture": {
+  "en": "Car",
+  "ar": "السيارة"
+ },
+ "Deuxième enfant": {
+  "en": "Second child",
+  "ar": "الطفل الثاني"
+ },
+ "Aîné : {0}": {
+  "en": "First child: {0}",
+  "ar": "الطفل الأول: {0}"
+ },
+ "Deuxième : {0}": {
+  "en": "Second child: {0}",
+  "ar": "الطفل الثاني: {0}"
+ },
+ "Maison": {
+  "en": "Home",
+  "ar": "المنزل"
+ },
+ "Coût mensuel par enfant, selon l’âge": {
+  "en": "Monthly cost per child, by age",
+  "ar": "التكلفة الشهرية لكل طفل حسب العمر"
+ },
+ "Reprendre les dépenses du budget annuel": {
+  "en": "Use the spending of the annual budget",
+  "ar": "استخدام مصاريف الميزانية السنوية"
+ },
+ "Première année": {
+  "en": "First year",
+  "ar": "السنة الأولى"
+ },
+ "Crèche": {
+  "en": "Nursery",
+  "ar": "الحضانة"
+ },
+ "École maternelle": {
+  "en": "Preschool",
+  "ar": "الروضة"
+ },
+ "École primaire": {
+  "en": "Primary school",
+  "ar": "المدرسة الابتدائية"
+ },
+ "Collège et lycée": {
+  "en": "Secondary school",
+  "ar": "الإعدادية والثانوية"
+ },
+ "Études": {
+  "en": "Higher education",
+  "ar": "الدراسات العليا"
+ },
+ "Durée de la projection (années)": {
+  "en": "Length of the projection (years)",
+  "ar": "مدة التوقع (بالسنوات)"
+ },
+ "Votre année de naissance": {
+  "en": "Your year of birth",
+  "ar": "سنة ميلادك"
+ },
+ "Année de naissance du conjoint (0 si aucun)": {
+  "en": "Partner’s year of birth (0 if none)",
+  "ar": "سنة ميلاد الشريك (0 إن لم يوجد)"
+ },
+ "Année de naissance du premier enfant (0 si aucun)": {
+  "en": "First child’s year of birth (0 if none)",
+  "ar": "سنة ميلاد الطفل الأول (0 إن لم يوجد)"
+ },
+ "Année de naissance du deuxième enfant (0 si aucun)": {
+  "en": "Second child’s year of birth (0 if none)",
+  "ar": "سنة ميلاد الطفل الثاني (0 إن لم يوجد)"
+ },
+ "Revenu net imposable par mois": {
+  "en": "Net taxable income per month",
+  "ar": "الدخل الصافي الخاضع للضريبة شهريًا"
+ },
+ "Bonus net imposable par an": {
+  "en": "Net taxable bonus per year",
+  "ar": "المكافأة الصافية الخاضعة للضريبة سنويًا"
+ },
+ "Écart entre net imposable et net versé": {
+  "en": "Gap between taxable and paid income",
+  "ar": "الفرق بين الدخل الخاضع للضريبة والمدفوع"
+ },
+ "Impôt sur le revenu par an": {
+  "en": "Income tax per year",
+  "ar": "ضريبة الدخل سنويًا"
+ },
+ "Baisse d’impôt au deuxième enfant, par an": {
+  "en": "Tax cut with the second child, per year",
+  "ar": "تخفيض الضريبة مع الطفل الثاني سنويًا"
+ },
+ "Baisse de revenus pendant un congé de naissance": {
+  "en": "Income lost during parental leave",
+  "ar": "انخفاض الدخل خلال إجازة الولادة"
+ },
+ "Hausse des salaires par an": {
+  "en": "Salary growth per year",
+  "ar": "زيادة الرواتب سنويًا"
+ },
+ "Hausse des prix et du loyer par an": {
+  "en": "Growth of prices and rent per year",
+  "ar": "زيادة الأسعار والإيجار سنويًا"
+ },
+ "Dépenses courantes par an, hors loyer et enfants": {
+  "en": "Everyday spending per year, without rent and children",
+  "ar": "المصاريف الجارية سنويًا دون الإيجار والأطفال"
+ },
+ "Dépenses pas encore chiffrées, par mois": {
+  "en": "Spending not yet estimated, per month",
+  "ar": "مصاريف غير مقدرة بعد شهريًا"
+ },
+ "Loyer par an": {
+  "en": "Rent per year",
+  "ar": "الإيجار سنويًا"
+ },
+ "Dépenses pour les enfants la première année": {
+  "en": "Spending on children in the first year",
+  "ar": "مصاريف الأطفال في السنة الأولى"
+ },
+ "Année d’achat de la voiture": {
+  "en": "Year of the car purchase",
+  "ar": "سنة شراء السيارة"
+ },
+ "Prix de la voiture": {
+  "en": "Price of the car",
+  "ar": "سعر السيارة"
+ },
+ "Revente de l’ancienne voiture": {
+  "en": "Resale of the old car",
+  "ar": "بيع السيارة القديمة"
+ },
+ "Remplacement tous les … ans": {
+  "en": "Replaced every … years",
+  "ar": "الاستبدال كل … سنوات"
+ },
+ "Épargne actuelle": {
+  "en": "Current savings",
+  "ar": "المدخرات الحالية"
+ },
+ "Réserve de sécurité à ne pas toucher": {
+  "en": "Safety reserve to keep",
+  "ar": "احتياطي أمان لا يُمس"
+ },
+ "Rendement moyen de l’épargne, après impôt": {
+  "en": "Average return on savings, after tax",
+  "ar": "متوسط عائد الادخار بعد الضريبة"
+ },
+ "Prix de la maison au m²": {
+  "en": "Home price per m²",
+  "ar": "سعر المتر المربع"
+ },
+ "Surface en m²": {
+  "en": "Area in m²",
+  "ar": "المساحة بالمتر المربع"
+ },
+ "Frais d’achat": {
+  "en": "Purchase fees",
+  "ar": "رسوم الشراء"
+ },
+ "Hausse des prix immobiliers par an": {
+  "en": "Growth of property prices per year",
+  "ar": "زيادة أسعار العقارات سنويًا"
+ },
+ "Charges de propriétaire par an": {
+  "en": "Owner costs per year",
+  "ar": "مصاريف المالك سنويًا"
+ },
+ "Apport minimum, en plus des frais": {
+  "en": "Minimum deposit, on top of fees",
+  "ar": "الدفعة الأولى الدنيا إضافة إلى الرسوم"
+ },
+ "Taux du crédit, hors assurance": {
+  "en": "Loan rate, without insurance",
+  "ar": "سعر فائدة القرض دون التأمين"
+ },
+ "Assurance emprunteur par an": {
+  "en": "Loan insurance per year",
+  "ar": "تأمين القرض سنويًا"
+ },
+ "Durée du crédit en années": {
+  "en": "Loan length in years",
+  "ar": "مدة القرض بالسنوات"
+ },
+ "Part maximale des revenus pour le crédit": {
+  "en": "Maximum share of income for the loan",
+  "ar": "الحصة القصوى من الدخل للقرض"
  }
 };
