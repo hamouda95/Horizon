@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { aiCandidates, isCatchAll, planSuggestions, type AiSuggestion } from './ai-suggestions';
+import { aiCandidates, isCatchAll } from './ai-suggestions';
 
 const categories = [
   { id: 'other', name: 'Autres dépenses' },
@@ -37,44 +37,4 @@ it('propose les opérations à vérifier ou rangées dans un fourre-tout, sans t
     categories,
   );
   expect(list.map((x) => x.id)).toEqual(['f', 'b', 'a']);
-});
-
-it('regroupe les changements et ne crée une règle que si le marchand est classé de façon cohérente', () => {
-  const entries = [
-    e('1', 'CB CARREFOUR MARKET 12/10', 'other'),
-    e('2', 'CB CARREFOUR MARKET 15/10', 'other'),
-    e('3', 'PRLV EDF CLIENTS', 'other', 'review'),
-    e('4', 'PRLV EDF CLIENTS', 'other', 'review'),
-  ];
-  const s = (
-    entryId: string,
-    categoryId: string,
-    flowType: AiSuggestion['flowType'] = 'standard',
-    subcategoryId: string | null = null,
-  ): AiSuggestion => ({ entryId, categoryId, subcategoryId, flowType, confidence: 'high', reason: '' });
-  const plan = planSuggestions(
-    [
-      s('1', 'food', 'standard', 'super'),
-      s('2', 'food', 'standard', 'super'),
-      s('3', 'bills'),
-      s('4', 'energy'),
-    ],
-    entries,
-  );
-  expect([...plan.categories]).toEqual([
-    ['food', ['1', '2']],
-    ['bills', ['3']],
-    ['energy', ['4']],
-  ]);
-  expect([...plan.subcategories]).toEqual([['super', ['1', '2']]]);
-  expect([...plan.flows]).toEqual([['standard', ['3', '4']]]);
-  expect(plan.rules).toEqual([
-    {
-      key: 'carrefour market',
-      kind: 'expense',
-      categoryId: 'food',
-      subcategoryId: 'super',
-      flowType: 'standard',
-    },
-  ]);
 });

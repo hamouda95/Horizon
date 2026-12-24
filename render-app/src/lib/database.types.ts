@@ -545,11 +545,13 @@ export type Database = {
       }
       household_merchant_rules: {
         Row: {
+          amount_cents: number | null
           category_id: string
           created_at: string
           created_by: string | null
           household_id: string
           id: string
+          income_allocation: string | null
           kind: string
           flow_type: string | null
           merchant_key: string
@@ -559,11 +561,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          amount_cents?: number | null
           category_id: string
           created_at?: string
           created_by?: string | null
           household_id: string
           id?: string
+          income_allocation?: string | null
           kind: string
           flow_type?: string | null
           merchant_key: string
@@ -573,11 +577,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          amount_cents?: number | null
           category_id?: string
           created_at?: string
           created_by?: string | null
           household_id?: string
           id?: string
+          income_allocation?: string | null
           kind?: string
           flow_type?: string | null
           merchant_key?: string

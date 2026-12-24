@@ -2875,10 +2875,9 @@ body * {
 }
 .ops-row {
   display: grid;
-  grid-template-columns: 28px 62px minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(
-      0,
-      0.9fr
-    ) 116px 30px;
+  grid-template-columns:
+    28px 62px minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.9fr)
+    116px 30px;
   align-items: center;
   gap: 0 12px;
   padding: 9px 10px;
@@ -3573,4 +3572,93 @@ button.simple-main:hover {
 }
 .bar-members {
   background: #8a7bb0;
+}
+
+/* Correction rapide et mémoire des corrections */
+.simple-explain {
+  grid-column: 1 / -1;
+}
+.simple-explain summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.simple-explain li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+}
+.simple-explain-total {
+  border-top: 1px solid var(--line);
+}
+.simple-review > ul > li {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.simple-review > ul > li:last-child {
+  border-bottom: 0;
+}
+.review-choices,
+.lesson-scope,
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.review-choices button:not(.textbtn),
+.lesson-scope button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.review-choices button:not(.textbtn):hover {
+  border-color: var(--ink);
+}
+.lesson-scope button.selected {
+  background: var(--ink);
+  color: var(--surface);
+}
+.lesson-toast {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 24px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
+.lesson-toast p {
+  margin: 4px 0 10px;
+}
+.lesson-actions {
+  margin-top: 10px;
+}
+.lesson-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.compact-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }

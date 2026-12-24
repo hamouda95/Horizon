@@ -1,0 +1,188 @@
+import type { FlowType } from '../../lib/flow';
+import {
+  closeAmounts,
+  matchMerchantRule,
+  transactionMerchantKey,
+  type MerchantKnowledgeRule,
+} from './merchant-knowledge';
+
+// Mémoire des corrections. Quand le foyer corrige une opération, sa décision devient une règle qui s'applique aux
+// prochains imports et peut corriger les opérations passées. Calcul pur : l'enregistrement est dans rule-store.ts.
+
+export type Classified = {
+  id: string;
+  kind: 'income' | 'expense';
+  label: string;
+  amount: number;
+  date: string;
+  categoryId: string;
+  subcategoryId: string | null;
+  flowType: FlowType;
+  incomeAllocation: 'calendar' | 'next_month';
+};
+/** « payee » : toutes les opérations de ce payeur ; « amount » : seulement autour du montant corrigé. */
+export type RuleScope = 'payee' | 'amount';
+
+/** Vrai si la correction porte sur le classement (et pas seulement sur la date, le libellé ou la personne). */
+export function classificationChanged(before: Classified, after: Classified): boolean {
+  return (
+    before.categoryId !== after.categoryId ||
+    (before.subcategoryId || null) !== (after.subcategoryId || null) ||
+    before.flowType !== after.flowType ||
+    before.incomeAllocation !== after.incomeAllocation
+  );
+}
+
+const decision = (e: Classified) => `${e.categoryId}|${e.flowType}`;
+const ruleFor = (e: Classified, key: string, amountCents: number | null): MerchantKnowledgeRule => ({
+  merchant_key: key,
+  merchant_label: key,
+  kind: e.kind,
+  category_id: e.categoryId,
+  subcategory_id: e.subcategoryId || null,
+  flow_type: e.flowType,
+  sample_count: 1,
+  amount_cents: amountCents,
+  // Un seul salaire « mois suivant » suffit à le retenir ; « mois du versement » est le comportement normal.
+  income_allocation:
+    e.kind === 'income' && e.flowType === 'standard' && e.incomeAllocation === 'next_month'
+      ? 'next_month'
+      : null,
+});
+
+/**
+ * Règles à retenir d'opérations que le foyer vient de corriger (dans leur état corrigé).
+ * Une règle vaut pour tout le payeur, sauf si l'historique confirme un autre classement pour des montants
+ * différents : elle est alors limitée au montant corrigé. La dernière correction l'emporte toujours.
+ */
+export function rulesFromCorrections(
+  corrected: Classified[],
+  rules: MerchantKnowledgeRule[],
+  history: Classified[],
+  forcedScope?: RuleScope,
+): MerchantKnowledgeRule[] {
+  const correctedIds = new Set(corrected.map((e) => e.id)),
+    groups = new Map<string, Classified[]>();
+  for (const e of corrected) {
+    // « À vérifier » n'est pas une décision, et un prêt dépend d'un emprunteur précis.
+    if (e.flowType === 'review' || e.flowType === 'loan') continue;
+    const key = transactionMerchantKey(e.label);
+    if (key) groups.set(`${e.kind}|${key}`, [...(groups.get(`${e.kind}|${key}`) || []), e]);
+  }
+  const learned: MerchantKnowledgeRule[] = [];
+  for (const [id, group] of groups) {
+    const key = id.slice(id.indexOf('|') + 1),
+      kind = group[0].kind,
+      recent = [...group].sort((a, b) => b.date.localeCompare(a.date));
+    const settled = history.filter(
+      (h) =>
+        !correctedIds.has(h.id) &&
+        h.kind === kind &&
+        h.flowType !== 'review' &&
+        transactionMerchantKey(h.label) === key,
+    );
+    const unanimous = new Set(group.map(decision)).size === 1,
+      contradicted = settled.some(
+        (h) => decision(h) !== decision(recent[0]) && !group.some((e) => closeAmounts(e.amount, h.amount)),
+      );
+    if (forcedScope ? forcedScope === 'payee' && unanimous : unanimous && !contradicted) {
+      learned.push(ruleFor(recent[0], key, null));
+      continue;
+    }
+    // Une règle par montant ; deux décisions opposées pour des montants proches ne s'apprennent pas.
+    const done: Classified[] = [];
+    for (const e of recent) {
+      if (done.some((d) => closeAmounts(d.amount, e.amount))) continue;
+      done.push(e);
+      if (group.some((o) => closeAmounts(o.amount, e.amount) && decision(o) !== decision(e))) continue;
+      const known = rules.find(
+        (r) =>
+          r.kind === kind &&
+          r.merchant_key === key &&
+          r.amount_cents &&
+          closeAmounts(r.amount_cents, e.amount),
+      );
+      learned.push(ruleFor(e, key, known?.amount_cents || e.amount));
+    }
+  }
+  return learned;
+}
+
+/** Mois du budget d'un revenu : une règle « mois suivant » ne vaut que pour un versement en seconde moitié de mois. */
+export function allocationFor(
+  rule: Pick<MerchantKnowledgeRule, 'income_allocation'> | null,
+  date: string,
+  flowType: string,
+): 'calendar' | 'next_month' {
+  return rule?.income_allocation === 'next_month' &&
+    flowType === 'standard' &&
+    Number(date.slice(8, 10)) >= 16
+    ? 'next_month'
+    : 'calendar';
+}
+
+export type Patch = {
+  category_id: string;
+  subcategory_id: string | null;
+  flow_type: FlowType;
+  income_allocation: 'calendar' | 'next_month';
+};
+export type RulePlan = { matched: number; changes: { patch: Patch; ids: string[] }[] };
+
+/** Réunit les opérations qui reçoivent la même modification, pour les enregistrer ensemble. */
+export function groupUpdates(updates: { id: string; patch: Patch }[]): RulePlan['changes'] {
+  const groups = new Map<string, { patch: Patch; ids: string[] }>();
+  for (const { id, patch } of updates) {
+    const key = JSON.stringify(patch),
+      group = groups.get(key) || { patch, ids: [] };
+    group.ids.push(id);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+/** Opérations dont le classement s'écarte de la règle qui leur correspond, regroupées par modification à faire. */
+export function planRuleApplication(
+  entries: readonly Classified[],
+  rules: MerchantKnowledgeRule[],
+  only?: MerchantKnowledgeRule[],
+): RulePlan {
+  const updates: { id: string; patch: Patch }[] = [],
+    wanted = only && new Set(only.map(ruleKey));
+  let matched = 0;
+  for (const e of entries) {
+    if (e.flowType === 'loan') continue;
+    const rule = matchMerchantRule(e.label, e.kind, rules, e.amount);
+    if (!rule || (wanted && !wanted.has(ruleKey(rule)))) continue;
+    matched++;
+    const flowType = rule.flow_type || e.flowType,
+      patch: Patch = {
+        category_id: rule.category_id,
+        // Une règle sans sous-catégorie ne retire pas celle de l'opération, tant que la catégorie reste la même.
+        subcategory_id:
+          rule.subcategory_id || (rule.category_id === e.categoryId ? e.subcategoryId || null : null),
+        flow_type: flowType,
+        // Une règle muette sur le mois garde le choix déjà fait pour cette opération.
+        income_allocation:
+          flowType !== 'standard'
+            ? 'calendar'
+            : rule.income_allocation
+              ? allocationFor(rule, e.date, flowType)
+              : e.incomeAllocation,
+      };
+    if (
+      patch.category_id === e.categoryId &&
+      patch.subcategory_id === (e.subcategoryId || null) &&
+      patch.flow_type === e.flowType &&
+      patch.income_allocation === e.incomeAllocation
+    )
+      continue;
+    updates.push({ id: e.id, patch });
+  }
+  return { matched, changes: groupUpdates(updates) };
+}
+export const changedIds = (plan: RulePlan) => plan.changes.flatMap((c) => c.ids);
+
+/** Identité d'une règle : sens, expression et montant de référence éventuel. */
+export const ruleKey = (rule: Pick<MerchantKnowledgeRule, 'kind' | 'merchant_key' | 'amount_cents'>) =>
+  `${rule.kind}:${rule.merchant_key}:${rule.amount_cents || ''}`;

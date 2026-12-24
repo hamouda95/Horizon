@@ -30,17 +30,15 @@ export default function CategoryBudgetEditor({
       throw Error('La reconduction doit commencer ce mois-ci ou plus tard.');
     const result =
       scope === 'month'
-        ? await supabase
-            .from('monthly_category_budgets')
-            .upsert(
-              {
-                household_id: householdId,
-                category_id: category.id,
-                month: month + '-01',
-                amount_cents: cents,
-              },
-              { onConflict: 'household_id,category_id,month' },
-            )
+        ? await supabase.from('monthly_category_budgets').upsert(
+            {
+              household_id: householdId,
+              category_id: category.id,
+              month: month + '-01',
+              amount_cents: cents,
+            },
+            { onConflict: 'household_id,category_id,month' },
+          )
         : await supabase.rpc('configure_category_budgets', {
             p_household_id: householdId,
             p_effective_month: month + '-01',

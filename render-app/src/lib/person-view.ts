@@ -67,6 +67,23 @@ export function memberTransfers<T extends PersonEntry>(
   return result;
 }
 
+/**
+ * Opérations d'une personne, avec ses virements vers ou depuis un autre membre marqués `betweenMembers` : tous les
+ * totaux de l'app (lib/flow.ts) les comptent alors dans son reste du mois.
+ */
+export function personalEntries(
+  entries: Entry[],
+  accountOf: (entry: Entry) => Pick<FilterAccount, 'owner_person_id'> | undefined,
+  people: Person[],
+  person: string,
+): Entry[] {
+  const ownerOf = (entry: Entry) => moneyOwner(entry, accountOf(entry)),
+    between = memberTransfers(entries, ownerOf, people);
+  return entries
+    .filter((entry) => ownerOf(entry) === person)
+    .map((entry) => (between.has(entry.id) ? { ...entry, betweenMembers: true } : entry));
+}
+
 /** Last operation known for each bank and holder: a statement left behind hides recent income and spending. */
 export function lastStatements<T extends Pick<Entry, 'id' | 'date' | 'bankTransactionId'>>(
   entries: T[],

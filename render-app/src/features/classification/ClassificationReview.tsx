@@ -38,11 +38,11 @@ export default function ClassificationReview({
     return entries
       .flatMap((entry) => {
         if (!['standard', 'review'].includes(entry.flowType)) return [];
-        const rule = matchMerchantRule(entry.label, entry.kind, rules);
+        const rule = matchMerchantRule(entry.label, entry.kind, rules, entry.amount);
         const categoryId =
           rule?.category_id ||
           keywordCategory(entry.label, entry.kind, categories) ||
-          classifier(entry.label, entry.kind)?.categoryId ||
+          classifier(entry.label, entry.kind, entry.amount)?.categoryId ||
           entry.categoryId;
         const reference = referenceMatch(entry.label + ' ' + (entry.subcategory || ''), entry.kind);
         const subcategoryId =
@@ -70,7 +70,7 @@ export default function ClassificationReview({
               ? 'review'
               : null;
         const flowType: FlowType =
-          confirmedCounterpartyFlow(entry.label, entry.kind, rules) ||
+          confirmedCounterpartyFlow(entry.label, entry.kind, rules, entry.amount) ||
           statementFix ||
           reference?.flowType ||
           entry.flowType;

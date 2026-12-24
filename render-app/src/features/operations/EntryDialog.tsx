@@ -280,7 +280,7 @@ export default function EntryDialog({
               onChange={(event) => {
                 const next = event.target.value as FlowType;
                 setFlowType(next);
-                if (next !== 'standard') setExpenseType('');
+                if (next !== 'standard' && next !== 'transfer') setExpenseType('');
               }}
             >
               {(Object.keys(flowTypeLabels) as FlowType[]).map((value) => (
@@ -321,7 +321,7 @@ export default function EntryDialog({
               </select>
             </label>
           )}
-          {kind === 'expense' && flowType === 'standard' && (
+          {kind === 'expense' && (flowType === 'standard' || flowType === 'transfer') && (
             <label>
               Type de dépense
               <select

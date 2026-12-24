@@ -99,16 +99,14 @@ export default function SavingsMovementTracker({
     setSaving(true);
     setError('');
     setNotice('');
-    const { error: insertError } = await supabase
-      .from('savings_movements')
-      .insert({
-        household_id: householdId,
-        goal_id: goalId || null,
-        movement_type: type,
-        amount_cents: cents,
-        movement_date: date,
-        note: note.trim() || null,
-      });
+    const { error: insertError } = await supabase.from('savings_movements').insert({
+      household_id: householdId,
+      goal_id: goalId || null,
+      movement_type: type,
+      amount_cents: cents,
+      movement_date: date,
+      note: note.trim() || null,
+    });
     if (insertError) setError(insertError.message);
     else {
       setAmount('');

@@ -4,7 +4,7 @@ import { displayText } from '../../lib/text';
 import { niceAxisMax } from '../../lib/chart-scale';
 import { overallBudget } from '../budget/overall-budget';
 import { useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { Entry } from '../../hooks/household-data';
 import type { CategoryBudget } from '../budget/recurring-budgets';
 import { financialPeriod } from '../../lib/finance-engine';
@@ -22,12 +22,15 @@ const fmt = (n: number) =>
 const monthName = (m: string) =>
   new Date(m + '-01T12:00:00').toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' });
 export default function MonthlyReportPage({
+  viewSwitch,
   categoryBudgets = [],
   entries,
   plans,
   month,
   setMonth,
 }: {
+  /** Choix « Foyer » ou membre, affiché à côté du mois. */
+  viewSwitch?: ReactNode;
   categoryBudgets?: CategoryBudget[];
   entries: Entry[];
   plans: Plan[];
@@ -158,6 +161,7 @@ export default function MonthlyReportPage({
         title="Bilan"
         actions={
           <>
+            {viewSwitch}
             <PeriodControl month={month} setMonth={setMonth} />
             <button className="secondary" onClick={() => downloadMonthlyReport(entries, month)}>
               Exporter csv
@@ -243,6 +247,11 @@ export default function MonthlyReportPage({
       <details className="calculation-note">
         <summary>Comprendre les montants et mouvements séparés</summary>
         <p>
+          {flows.membersReceived + flows.membersSent > 0 && (
+            <>
+              Échanges avec le foyer : +{fmt(flows.membersReceived)} / −{fmt(flows.membersSent)} ·{' '}
+            </>
+          )}
           Transferts : +{fmt(flows.transfersReceived)} / −{fmt(flows.transfersSent)} · épargne : −
           {fmt(flows.savingsDeposits)} / +{fmt(flows.savingsWithdrawals)} · placements : −
           {fmt(flows.investmentDeposits)} / +{fmt(flows.investmentWithdrawals)} · prêts : −

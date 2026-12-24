@@ -1,14 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { displayText } from '../lib/text';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { translateDisplayed } from '../lib/dom-translation';
+import { displayText } from '../lib/text';
 import {
   pickerOptions,
   searchOptions,
-  optionText,
   type PickerCategory,
-  type PickerSubcategory,
   type PickerOption,
+  type PickerSubcategory,
 } from './category-search';
 
 type Value = { categoryId: string | null; subcategoryId: string | null };

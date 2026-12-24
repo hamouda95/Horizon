@@ -1,15 +1,14 @@
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
 import { useMemo, useState } from 'react';
-import { supabase } from '../../lib/client';
 import { appLocale } from '../../lib/locale';
 import { displayText, plural } from '../../lib/text';
 import { flowTypeLabels, type FlowType } from '../../lib/flow';
 import type { Entry } from '../../hooks/household-data';
-import { runInBatches } from '../operations/bulk';
-import { aiCandidates, planSuggestions } from './ai-suggestions';
+import { aiCandidates } from './ai-suggestions';
 import { suggestLocally, type LocalSuggestion } from './local-suggestions';
-import type { MerchantKnowledgeRule } from './merchant-knowledge';
+import { groupUpdates, rulesFromCorrections, type Classified } from './learning';
+import { applyRulePlan, loadRules, saveRules } from './rule-store';
 
 type Category = { id: string; name: string; kind: string; active: boolean };
 type Subcategory = { id: string; name: string; category_id: string; active: boolean };
@@ -19,12 +18,14 @@ const sourceLabels = { rule: 'Vos règles', dictionary: 'Dictionnaire', learned:
 /** Suggests categories for unclassified operations, computed in the browser: household rules, dictionary, then a model learned from the household's history. Free and offline. */
 export default function AiCategorizationPanel({
   householdId,
+  userId,
   categories,
   subcategories,
   entries,
   onChanged,
 }: {
   householdId: string;
+  userId: string;
   categories: Category[];
   subcategories: Subcategory[];
   entries: Entry[];
@@ -53,15 +54,10 @@ export default function AiCategorizationPanel({
     setNotice('');
     setSuggestions([]);
     try {
-      const { data, error } = await supabase
-        .from('household_merchant_rules')
-        .select('merchant_key,merchant_label,kind,category_id,subcategory_id,sample_count,flow_type')
-        .eq('household_id', householdId);
-      if (error) throw error;
       const found = suggestLocally(candidates, {
         categories,
         subcategories,
-        rules: (data || []) as MerchantKnowledgeRule[],
+        rules: await loadRules(householdId),
         history: entries,
       });
       // Only suggestions that change something are worth reviewing.
@@ -95,55 +91,44 @@ export default function AiCategorizationPanel({
     setError('');
     setNotice('');
     try {
-      const plan = planSuggestions(
-        accepted,
-        accepted.map((s) => byId.get(s.entryId)).filter((e): e is Entry => Boolean(e)),
-      );
-      const bulk = (action: 'category' | 'flow', value: string) => async (batch: string[]) => {
-        const { data, error } = await supabase.rpc('bulk_manage_entries', {
-          p_household_id: householdId,
-          p_entry_ids: batch,
-          p_action: action,
-          p_value: value,
-        });
-        if (error) throw error;
-        return data ?? batch.length;
-      };
-      for (const [categoryId, ids] of plan.categories) {
-        const r = await runInBatches(ids, bulk('category', categoryId));
-        if (r.error) throw r.error;
-      }
-      for (const [subcategoryId, ids] of plan.subcategories) {
-        const { error } = await supabase
-          .from('entries')
-          .update({ subcategory_id: subcategoryId })
-          .eq('household_id', householdId)
-          .in('id', ids);
-        if (error) throw error;
-      }
-      for (const [flowType, ids] of plan.flows) {
-        const r = await runInBatches(ids, bulk('flow', flowType));
-        if (r.error) throw r.error;
-      }
-      let learned = 0;
-      if (learn && plan.rules.length) {
-        const { data: auth } = await supabase.auth.getUser();
-        const { error } = await supabase.from('household_merchant_rules').upsert(
-          plan.rules.map((r) => ({
-            household_id: householdId,
-            created_by: auth.user?.id ?? null,
-            merchant_key: r.key,
-            merchant_label: r.key,
-            kind: r.kind,
-            category_id: r.categoryId,
-            subcategory_id: r.subcategoryId,
-            flow_type: r.flowType,
-            sample_count: 1,
+      const decided = accepted.flatMap((s): Classified[] => {
+        const entry = byId.get(s.entryId);
+        return entry
+          ? [
+              {
+                ...entry,
+                categoryId: s.categoryId,
+                subcategoryId:
+                  s.subcategoryId ?? (s.categoryId === entry.categoryId ? entry.subcategoryId : null),
+                flowType: s.flowType,
+                incomeAllocation: s.flowType === 'standard' ? entry.incomeAllocation : 'calendar',
+              },
+            ]
+          : [];
+      });
+      await applyRulePlan(householdId, {
+        matched: decided.length,
+        changes: groupUpdates(
+          decided.map((e) => ({
+            id: e.id,
+            patch: {
+              category_id: e.categoryId,
+              subcategory_id: e.subcategoryId,
+              flow_type: e.flowType,
+              income_allocation: e.incomeAllocation,
+            },
           })),
-          { onConflict: 'household_id,merchant_key,kind' },
-        );
-        if (error) setError('Catégories appliquées, mais les règles n’ont pas pu être mémorisées.');
-        else learned = plan.rules.length;
+        ),
+      });
+      let learned = 0;
+      if (learn) {
+        try {
+          const rules = rulesFromCorrections(decided, await loadRules(householdId), entries);
+          await saveRules(householdId, userId, rules);
+          learned = rules.length;
+        } catch {
+          setError('Catégories appliquées, mais les règles n’ont pas pu être mémorisées.');
+        }
       }
       setSuggestions((current) => current.filter((s) => !selected.has(s.entryId)));
       setSelected(new Set());

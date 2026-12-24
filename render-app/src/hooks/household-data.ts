@@ -66,6 +66,8 @@ export type Entry = {
   accountId?: string | null;
   loanId?: string | null;
   paymentMethod?: string | null;
+  /** Virement vers ou depuis un autre membre du foyer ; posé seulement dans une vue personnelle. */
+  betweenMembers?: boolean;
 };
 export type Home = {
   id: string;

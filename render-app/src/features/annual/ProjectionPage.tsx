@@ -158,13 +158,11 @@ export default function ProjectionPage({
     });
     setBusy(true);
     setError('');
-    const { error: failure } = await supabase
-      .from('household_projections')
-      .upsert({
-        household_id: householdId,
-        parameters: next as unknown as Json,
-        updated_at: new Date().toISOString(),
-      });
+    const { error: failure } = await supabase.from('household_projections').upsert({
+      household_id: householdId,
+      parameters: next as unknown as Json,
+      updated_at: new Date().toISOString(),
+    });
     if (failure) setError(failure.message);
     else {
       setSaved(next);

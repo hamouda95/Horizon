@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { lastStatements, memberTransfers, moneyOwner } from './person-view';
+import { financialPeriod } from './finance-engine';
+import { lastStatements, memberTransfers, moneyOwner, personalEntries } from './person-view';
 import { monthTree } from '../features/month/month-tree';
 import { detections, fixedItems } from '../features/forecast/forecast';
 import { fixedExpenses } from '../features/month/fixed';
@@ -121,4 +122,12 @@ it('range le virement mensuel dans les dépenses fixes de la personne, sans chan
   expect([home.groups.fixed.cents, home.groups.transfers.cents, home.result]).toEqual([0, -72200, 0]);
   const chosen = past.map((x, i) => (i === 1 ? { ...x, expenseType: 'one_off' as const } : x));
   expect(fixedExpenses(chosen, found, sent).size).toBe(0);
+});
+it('donne le même reste dans « Mon mois », la vue d’ensemble et le bilan, pour chaque personne', () => {
+  const account = (x: Entry) => ({ owner_person_id: owner(x) });
+  for (const who of ['a', 'b'])
+    expect(
+      financialPeriod(personalEntries(rows, account, people, who), '2026-12', '2026-12-24').balance,
+    ).toBe(left(who));
+  expect(financialPeriod(rows, '2026-12', '2026-12-24').balance).toBe(left());
 });

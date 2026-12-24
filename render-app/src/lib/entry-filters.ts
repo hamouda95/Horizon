@@ -2,6 +2,7 @@
 // or, for imported ones, from the bank account that carried them: few entries have a person typed in.
 import type { Entry } from '../hooks/household-data';
 import { budgetMonth } from './period';
+import { moneyOwner } from './person-view';
 
 export type EntryFilterValues = {
   period: string;
@@ -73,7 +74,8 @@ export function matchesFilters(entry: Entry, f: EntryFilterValues, ctx: EntryCon
   if (f.period === 'month' && budgetMonth(entry) !== month) return false;
   if (f.period === 'range' && ((f.from && entry.date < f.from) || (f.to && entry.date > f.to))) return false;
   if (f.person) {
-    const person = entryPerson(entry, ctx);
+    // Même règle que « Mon mois » : l'argent est à celui dont le compte a payé.
+    const person = moneyOwner(entry, ctx.account(entry));
     if (f.person === 'common' ? person !== null : person !== f.person) return false;
   }
   if (f.account) {

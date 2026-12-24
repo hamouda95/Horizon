@@ -136,14 +136,12 @@ export default function HouseholdObligationsPage({
     setError('');
     setNotice('');
     try {
-      const { error } = await supabase
-        .from('household_obligation_settlements')
-        .insert({
-          household_id: householdId,
-          obligation_id: obligationId,
-          entry_id: entryId,
-          settled_month: month + '-01',
-        });
+      const { error } = await supabase.from('household_obligation_settlements').insert({
+        household_id: householdId,
+        obligation_id: obligationId,
+        entry_id: entryId,
+        settled_month: month + '-01',
+      });
       if (error) throw error;
       setPaymentChoices({});
       setNotice('Échéance rapprochée de la dépense existante. Aucun montant ajouté au budget.');

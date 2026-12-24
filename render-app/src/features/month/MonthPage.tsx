@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { ChevronRight, Repeat } from 'lucide-react';
 import { supabase } from '../../lib/client';
+import type { FlowType } from '../../lib/flow';
+import type { Correction } from '../../hooks/useCorrections';
 import type { Entry } from '../../hooks/household-data';
 import type { CategoryBudget } from '../budget/recurring-budgets';
 import { detections } from '../forecast/forecast';
@@ -31,9 +33,34 @@ const others: [GroupKey, string, string][] = [
   ['refunds', 'Remboursements', ''],
   ['savings', 'Épargne et placements', ''],
   ['loans', 'Prêts et créances', ''],
-  ['review', 'À vérifier', 'Hors du reste tant que leur nature n’est pas confirmée'],
   ['transfers', 'Virements entre vos comptes', 'Ni dépense, ni revenu'],
   ['planned', 'À venir', 'Pas encore réalisées'],
+];
+
+const REVIEW_PREVIEW = 5;
+/** Réponses proposées pour une opération à vérifier, dans les mots de l'utilisateur plutôt que ceux de la base. */
+const reviewChoices: Record<Entry['kind'], [FlowType, string][]> = {
+  income: [
+    ['standard', 'Un revenu'],
+    ['refund', 'Un remboursement'],
+    ['transfer', 'Un virement entre nos comptes'],
+    ['savings', 'Un retrait d’épargne'],
+  ],
+  expense: [
+    ['standard', 'Une dépense'],
+    ['transfer', 'Un virement entre nos comptes'],
+    ['savings', 'De l’épargne'],
+  ],
+};
+/** Lignes du calcul du reste, dans l'ordre où elles sont expliquées. */
+const counted: [GroupKey, string][] = [
+  ['income', 'Revenus'],
+  ['fixed', 'Dépenses fixes'],
+  ['daily', 'Dépenses du quotidien'],
+  ['members', 'Échanges avec le foyer'],
+  ['refunds', 'Remboursements'],
+  ['savings', 'Épargne et placements'],
+  ['loans', 'Prêts et créances'],
 ];
 
 export default function MonthPage({
@@ -48,6 +75,8 @@ export default function MonthPage({
   setPerson,
   accountOf,
   onEdit,
+  onCorrect,
+  categories,
   onChanged,
 }: {
   householdId: string;
@@ -61,10 +90,14 @@ export default function MonthPage({
   setPerson: (id: string) => void;
   accountOf: (entry: Entry) => FilterAccount | undefined;
   onEdit: (entry: Entry) => void;
+  /** Corrige la nature d'une opération et retient ce choix. */
+  onCorrect: (entry: Entry, change: Correction) => Promise<boolean>;
+  categories: { id: string; name: string; kind: string; active: boolean }[];
   onChanged: () => Promise<unknown>;
 }) {
   const today = localToday(),
     [open, setOpen] = useState(''),
+    [allReview, setAllReview] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   useEffect(() => setOpen(''), [month, person]);
@@ -136,6 +169,20 @@ export default function MonthPage({
     else await onChanged();
     setBusy(false);
   }
+  async function classify(entry: Entry, flowType: FlowType) {
+    setBusy(true);
+    // Un remboursement rangé dans « Salaire » fausserait la catégorie : il va dans la sienne si le foyer en a une.
+    const refunds =
+      flowType === 'refund' &&
+      categories.find((c) => c.active && c.kind === entry.kind && /^remboursement/i.test(c.name));
+    await onCorrect(entry, {
+      flowType,
+      ...(refunds && refunds.id !== entry.categoryId ? { categoryId: refunds.id, subcategoryId: null } : {}),
+    });
+    setBusy(false);
+  }
+  const toReview = groups.review.entries,
+    shownReview = allReview ? toReview : toReview.slice(0, REVIEW_PREVIEW);
   const ownerName = (id: string | null) => {
     const name = people.find((p) => p.id === id)?.name.split(' ')[0];
     return name ? ' · ' + displayText(name) : '';
@@ -298,7 +345,69 @@ export default function MonthPage({
             </div>
           ))}
         </div>
+        <details className="simple-explain">
+          <summary>D’où vient ce chiffre ?</summary>
+          <ul>
+            {counted
+              .filter(([key]) => groups[key].entries.length > 0)
+              .map(([key, label]) => (
+                <li key={key}>
+                  <span>{label}</span>
+                  <b>
+                    {groups[key].cents > 0 ? '+' : ''}
+                    {money(groups[key].cents)}
+                  </b>
+                </li>
+              ))}
+            <li className="simple-explain-total">
+              <span>Reste</span>
+              <b>{money(result)}</b>
+            </li>
+          </ul>
+          <p>
+            Non comptés : les virements entre vos comptes, les opérations à vérifier et celles à venir. Un
+            salaire réglé sur « mois suivant » compte dans le mois qu’il finance.
+          </p>
+        </details>
       </section>
+      {toReview.length > 0 && (
+        <section className="card simple-card simple-review">
+          <header>
+            <h2>
+              <span>À vérifier</span>
+            </h2>
+            <strong>{toReview.length}</strong>
+          </header>
+          <p>Ces opérations ne comptent pas encore. Dites ce que c’est : Horizon retiendra votre réponse.</p>
+          <ul>
+            {shownReview.map((e) => (
+              <li key={e.id}>
+                <ul>{operation(e)}</ul>
+                <div className="review-choices" role="group" aria-label="C’est quoi ?">
+                  {reviewChoices[e.kind].map(([flowType, label]) => (
+                    <button
+                      key={flowType}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void classify(e, flowType)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <button type="button" className="textbtn" disabled={busy} onClick={() => onEdit(e)}>
+                    Autre…
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {toReview.length > REVIEW_PREVIEW && (
+            <button type="button" className="textbtn" onClick={() => setAllReview(!allReview)}>
+              {allReview ? 'Réduire la liste' : 'Tout afficher'}
+            </button>
+          )}
+        </section>
+      )}
       <section className="card simple-card">
         <header>
           <h2>

@@ -6,8 +6,9 @@ export function confirmedCounterpartyFlow(
   label: string,
   kind: 'income' | 'expense',
   rules: MerchantKnowledgeRule[],
+  amountCents?: number,
 ): FlowType | null {
-  return matchMerchantRule(label, kind, rules)?.flow_type || null;
+  return matchMerchantRule(label, kind, rules, amountCents)?.flow_type || null;
 }
 export function keywordCategory(
   label: string,
