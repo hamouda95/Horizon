@@ -1,46 +1,54 @@
 import {useEffect,useMemo,useState} from 'react';
-import type {Dispatch,SetStateAction} from 'react';
-import {ChevronRight} from 'lucide-react';
+import type {Dispatch,ReactNode,SetStateAction} from 'react';
+import {ChevronRight,Repeat} from 'lucide-react';
+import {supabase} from '../../lib/client';
 import type {Entry} from '../../hooks/household-data';
 import type {CategoryBudget} from '../budget/recurring-budgets';
+import {detectRecurring} from '../forecast/recurring';
 import {appCurrency} from '../../lib/currency';
 import {appLocale} from '../../lib/locale';
 import {localToday} from '../../lib/dates';
 import {displayText,plural} from '../../lib/text';
-import {ModuleHeader,MetricStrip} from '../../components/ModuleUI';
+import {ModuleHeader} from '../../components/ModuleUI';
 import PeriodControl from '../../components/PeriodControl';
-import {monthTree,signed,type GroupKey,type MonthNode} from './month-tree';
+import {fixedExpenses,shortLabel,stillExpected} from './fixed';
+import {monthTree,signed,type GroupKey,type MonthCategory} from './month-tree';
 
-const money=(n:number)=>new Intl.NumberFormat(appLocale(),{style:'currency',currency:appCurrency()}).format(n/100);
-const withSign=(n:number)=>new Intl.NumberFormat(appLocale(),{style:'currency',currency:appCurrency(),signDisplay:'exceptZero'}).format(n/100);
-const hints:Partial<Record<GroupKey,string>>={review:'Hors du reste tant que leur nature n’est pas confirmée',transfers:'Ni dépense, ni revenu',planned:'Pas encore réalisées'};
+const format=(n:number,digits:number)=>new Intl.NumberFormat(appLocale(),{style:'currency',currency:appCurrency(),maximumFractionDigits:digits,minimumFractionDigits:digits}).format(n/100);
+const money=(n:number)=>format(n,2),round=(n:number)=>format(Math.round(n/100)*100||0,0);
+const others:[GroupKey,string,string][]=[['refunds','Remboursements',''],['savings','Épargne et placements',''],['loans','Prêts et créances',''],['review','À vérifier','Hors du reste tant que leur nature n’est pas confirmée'],['transfers','Virements entre vos comptes','Ni dépense, ni revenu'],['planned','À venir','Pas encore réalisées']];
 
-export default function MonthPage({entries,month,setMonth,budgets,accountName,onEdit}:{entries:Entry[];month:string;setMonth:Dispatch<SetStateAction<string>>;budgets:CategoryBudget[];accountName:(entry:Entry)=>string;onEdit:(entry:Entry)=>void}){
- const today=localToday(),{groups,result}=useMemo(()=>monthTree(entries,month,today),[entries,month,today]);
- const [open,setOpen]=useState<Set<string>>(new Set(['spending']));
- useEffect(()=>setOpen(new Set(['spending'])),[month]);
- const toggle=(key:string)=>setOpen(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next});
- const cents=(key:GroupKey)=>groups.find(g=>g.group===key)?.cents||0,running=month===today.slice(0,7);
- const operation=(e:Entry,level:number)=><li key={e.id}><button type="button" className={'month-row month-operation level-'+level} onClick={()=>onEdit(e)}>
-  <span className="month-label"><b>{displayText(e.label)}</b><small>{[new Date(e.date+'T12:00:00').toLocaleDateString(appLocale(),{day:'numeric',month:'long'}),displayText(accountName(e))].filter(Boolean).join(' · ')}</small></span>
-  <span className="month-source"><span className={'flow-tag'+(e.bankTransactionId?'':' flow-review')}>{e.bankTransactionId?'Relevé bancaire':'Saisie manuelle'}</span></span>
-  <strong className={e.kind==='income'?'positive':''}>{withSign(signed(e))}</strong></button></li>;
- const node=(n:MonthNode<Entry>,level:number,parent:number,group:GroupKey)=>{
-  const expanded=open.has(n.key),limit=group==='spending'&&n.categoryId&&level===1?budgets.find(b=>b.category_id===n.categoryId&&b.month===month+'-01')?.amount_cents??null:null;
-  const spent=-n.cents,share=limit?spent/limit:parent?Math.abs(n.cents/parent):0,gap=Math.abs(n.cents)-Math.abs(n.previousCents),over=limit!==null&&spent>limit;
-  return <li key={n.key}><button type="button" className={'month-row level-'+level} aria-expanded={expanded} onClick={()=>toggle(n.key)}>
-   <ChevronRight size={16} className="month-chevron" aria-hidden/>
-   <span className="month-label"><b>{displayText(n.label)}</b><small>{plural(n.count,'opération','opérations')}{level===0&&hints[group]&&<> · <span>{hints[group]}</span></>}</small></span>
-   {level>0&&<span className="month-share"><span className={'category-meter tone-'+(over?'red':'green')}><i style={{width:Math.min(100,Math.max(0,share*100))+'%'}}/></span><small>{limit!==null?`${money(Math.max(0,spent))} sur ${money(limit)}`:`${Math.round(share*100)} %`}</small></span>}
-   <span className="month-gap" title={running?'Par rapport au mois précédent à la même date':'Par rapport au mois précédent'}>{group!=='planned'&&n.previousCents!==0&&withSign(gap)}</span>
-   <strong className={n.cents>0?'positive':''}>{withSign(n.cents)}</strong></button>
-   {expanded&&<ul>{n.children.length?n.children.map(c=>node(c,level+1,n.cents,group)):n.entries.map(e=>operation(e,level+1))}</ul>}</li>;
+export default function MonthPage({householdId,entries,month,setMonth,budgets,memberNames,accountOf,accountName,onEdit,onChanged}:{householdId:string;entries:Entry[];month:string;setMonth:Dispatch<SetStateAction<string>>;budgets:CategoryBudget[];memberNames:string[];accountOf:(entry:Entry)=>string|undefined;accountName:(entry:Entry)=>string;onEdit:(entry:Entry)=>void;onChanged:()=>Promise<unknown>}){
+ const today=localToday(),names=memberNames.join('|'),[open,setOpen]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>setOpen(''),[month]);
+ const detected=useMemo(()=>detectRecurring(entries,accountOf,names.split('|'),today),[entries,accountOf,names,today]);
+ const fixed=useMemo(()=>fixedExpenses(entries,detected),[entries,detected]);
+ const {groups,result}=useMemo(()=>monthTree(entries,month,today,id=>fixed.has(id)),[entries,month,today,fixed]);
+ const expected=month===today.slice(0,7)?stillExpected(detected,fixed,groups.fixed.entries):[],income=groups.income.cents,fixedCents=-groups.fixed.cents,daily=-groups.daily.cents;
+ const scale=Math.max(1,income,fixedCents+daily),other=others.filter(([key])=>groups[key].entries.length>0);
+ const day=(date:string)=>new Date(date+'T12:00:00').toLocaleDateString(appLocale(),{day:'numeric',month:'short'});
+ async function setFixed(entry:Entry,value:boolean){
+  setBusy(true);setError('');
+  const {data,error:failure}=await supabase.from('entries').update({expense_type:value?'recurring':'one_off'}).eq('id',entry.id).eq('household_id',householdId).select('id').maybeSingle();
+  if(failure||!data)setError(failure?.message||'Modification impossible : opération introuvable ou droits insuffisants.');else await onChanged();
+  setBusy(false);
+ }
+ const operation=(e:Entry)=>{const canFix=e.kind==='expense'&&e.flowType==='standard',isFixed=fixed.has(e.id);return <li key={e.id} className="simple-row"><button type="button" className="simple-main" title={displayText(e.label)} onClick={()=>onEdit(e)}><span className="month-label"><b>{displayText(shortLabel(e.label))}</b><small>{[day(e.date),displayText(e.subcategory||e.category),displayText(accountName(e))].filter(Boolean).map((t,i)=><span key={i}>{i>0&&' · '}<span>{t}</span></span>)}{!e.bankTransactionId&&<> · <span>Saisie manuelle</span></>}</small></span><strong className={e.kind==='income'?'positive':''}>{e.kind==='income'?'+':''}{money(e.kind==='income'?e.amount:Math.abs(signed(e)))}</strong></button>{canFix&&<button type="button" className={'fix-toggle'+(isFixed?' is-fixed':'')} disabled={busy} aria-pressed={isFixed} title={isFixed?'Dépense fixe : cliquer pour la retirer':'Marquer comme dépense fixe'} aria-label={isFixed?'Dépense fixe : cliquer pour la retirer':'Marquer comme dépense fixe'} onClick={()=>void setFixed(e,!isFixed)}><Repeat size={16}/></button>}</li>};
+ const folded=(key:string,title:string,hint:ReactNode,cents:string,rows:Entry[],meter?:ReactNode)=><li key={key}><button type="button" className="simple-main simple-fold" aria-expanded={open===key} onClick={()=>setOpen(open===key?'':key)}><ChevronRight size={16} className="month-chevron" aria-hidden/><span className="month-label"><b>{title}</b><small>{hint}</small>{meter}</span><strong>{cents}</strong></button>{open===key&&<ul className="simple-nested">{rows.map(operation)}</ul>}</li>;
+ const category=(c:MonthCategory<Entry>)=>{
+  // The ceiling covers the whole category, so its fixed part is taken off before comparing everyday spending.
+  const cap=budgets.find(b=>b.category_id===c.categoryId&&b.month===month+'-01')?.amount_cents,fixedPart=-(groups.fixed.categories.find(f=>f.categoryId===c.categoryId)?.cents||0),limit=cap===undefined?null:Math.max(0,cap-fixedPart),spent=-c.cents,over=limit!==null&&spent>limit;
+  return folded('daily/'+c.categoryId,displayText(c.label),limit===null?plural(c.entries.length,'achat','achats'):over?<span className="simple-over">{`Budget dépassé de ${round(spent-limit)}`}</span>:<span>{`Reste ${round(limit-spent)} sur ${round(limit)}`}</span>,money(spent),c.entries,limit!==null&&<span className={'category-meter tone-'+(over?'red':'green')}><i style={{width:Math.min(100,limit?spent/limit*100:100)+'%'}}/></span>);
  };
- const counted=groups.filter(g=>g.counted),apart=groups.filter(g=>!g.counted);
- return <div className="module-page month-page"><ModuleHeader title="Mon mois" actions={<>{open.size>0&&<button type="button" className="secondary" onClick={()=>setOpen(new Set())}>Tout replier</button>}<PeriodControl month={month} setMonth={setMonth}/></>}/>
-  <MetricStrip items={[{label:'Entrées courantes',value:money(cents('income'))},{label:'Dépenses',value:money(-cents('spending'))},{label:'Épargne et placements',value:money(-cents('savings')||0)},{label:'Reste du mois',value:money(result),tone:result<0?'negative':''}]}/>
-  {!groups.length?<div className="card taxonomy-empty">Aucune opération sur ce mois.</div>:<>
-   <section className="card month-tree"><div className="module-section-heading"><h2>Du total à la transaction</h2><small className="month-gap-note">{running?'Écart avec le mois précédent à la même date':'Écart avec le mois précédent'}</small></div><ul>{counted.map(g=>node(g,0,0,g.group))}</ul><p className="month-result"><span>Reste du mois</span><strong className={result<0?'negative':''}>{withSign(result)}</strong></p></section>
-   {apart.length>0&&<section className="card month-tree"><div className="module-section-heading"><h2>Hors du reste du mois</h2></div><ul>{apart.map(g=>node(g,0,0,g.group))}</ul></section>}</>}
+ return <div className="module-page simple-month"><ModuleHeader title="Mon mois" actions={<PeriodControl month={month} setMonth={setMonth}/>}/>
+  {error&&<div className="error" role="alert">{displayText(error)}</div>}
+  <section className="card simple-summary"><div className="simple-result"><span>Il vous reste</span><strong className={result<0?'negative':''}>{round(result)}</strong></div>
+   <div className="simple-bars">{([['Revenus',income,'income'],['Dépenses fixes',fixedCents,'fixed'],['Dépenses du quotidien',daily,'daily']] as const).map(([label,cents,tone])=><div key={tone}><span>{label}</span><i className={'bar-'+tone} style={{width:Math.max(0,cents/scale*100)+'%'}}/><b>{round(cents)}</b></div>)}</div></section>
+  <section className="card simple-card"><header><h2><Repeat size={18} aria-hidden/> <span>Dépenses fixes</span></h2><strong>{money(fixedCents)}</strong></header><p>Elles reviennent chaque mois.</p>
+   {groups.fixed.entries.length===0&&expected.length===0?<p className="module-empty">Aucune dépense fixe repérée ce mois-ci.</p>:<ul>{[...groups.fixed.entries].sort((a,b)=>b.amount-a.amount).map(operation)}{expected.map(d=><li key={d.key} className="simple-row simple-expected"><span className="simple-main"><span className="month-label"><b>{displayText(shortLabel(d.label))}</b><small>Pas encore vue ce mois-ci, non comptée</small></span><strong>≈ {money(d.amount)}</strong></span></li>)}</ul>}</section>
+  <section className="card simple-card"><header><h2><span>Dépenses du quotidien</span></h2><strong>{money(daily)}</strong></header><p>Celles sur lesquelles vous pouvez agir.</p>{groups.daily.categories.length===0?<p className="module-empty">Aucune dépense du quotidien ce mois-ci.</p>:<ul>{groups.daily.categories.map(category)}</ul>}</section>
+  <section className="card simple-card"><header><h2><span>Revenus</span></h2><strong className="positive">{money(income)}</strong></header>{groups.income.entries.length===0?<p className="module-empty">Aucun revenu compté ce mois-ci.</p>:<ul>{groups.income.entries.map(operation)}</ul>}</section>
+  {other.length>0&&<section className="card simple-card"><header><h2><span>Autres mouvements</span></h2></header><ul>{other.map(([key,label,hint])=>folded(key,label,<><span>{plural(groups[key].entries.length,'opération','opérations')}</span>{hint&&<> · <span>{hint}</span></>}</>,(groups[key].cents>0?'+':'')+money(groups[key].cents),groups[key].entries))}</ul></section>}
+  <p className="field-help">Les deux flèches à côté d’une dépense la classent comme fixe, ou l’en retirent, pour tous les paiements semblables.</p>
  </div>;
 }
