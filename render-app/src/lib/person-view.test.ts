@@ -2,6 +2,7 @@ import {expect,it} from 'vitest';
 import {lastStatements,memberTransfers,moneyOwner} from './person-view';
 import {monthTree} from '../features/month/month-tree';
 import {detections,fixedItems} from '../features/forecast/forecast';
+import {fixedExpenses} from '../features/month/fixed';
 import type {Entry} from '../hooks/household-data';
 type Row=Entry&{who:string|null};
 let n=0;
@@ -29,4 +30,11 @@ it('prévoit la part mensuelle pour la personne, jamais pour le foyer',()=>{
  const past=['2026-10-02','2026-11-03','2026-12-02'].flatMap(d=>[e('a','expense','VIR SEPA alex durand',70000,d,'transfer'),e('b','expense','BAILLEUR',140000,d)]),found=detections(past,x=>owner(x)||undefined,owner,people,'2026-12-24');
  const view=(p?:string)=>fixedItems([],found,'2027-01',p).fixed.map(i=>[i.amount,i.betweenMembers]);
  expect(view()).toEqual([[140000,false]]);expect(view('a')).toEqual([[70000,true]]);expect(view('b')).toEqual([[140000,false]]);
+});
+it('range le virement mensuel dans les dépenses fixes de la personne, sans changer le foyer',()=>{
+ const past=[...['2026-11-03','2026-12-02'].map(d=>e('a','expense','VIR SEPA alex durand',70000,d,'transfer')),e('a','expense','VIR INST alex durand',2200,'2026-12-14','transfer')],sent=memberTransfers(past,owner,people);
+ const found=detections(past,x=>owner(x)||undefined,owner,people,'2026-12-24'),view=(fixed:Set<string>,b?:Set<string>)=>monthTree(past,'2026-12','2026-12-24',id=>fixed.has(id),b);
+ const mine=view(fixedExpenses(past,found,sent),sent);expect([mine.groups.fixed.cents,mine.groups.members.cents,mine.result]).toEqual([-70000,-2200,-72200]);
+ const home=view(fixedExpenses(past,[]));expect([home.groups.fixed.cents,home.groups.transfers.cents,home.result]).toEqual([0,-72200,0]);
+ const chosen=past.map((x,i)=>i===1?{...x,expenseType:'one_off' as const}:x);expect(fixedExpenses(chosen,found,sent).size).toBe(0);
 });

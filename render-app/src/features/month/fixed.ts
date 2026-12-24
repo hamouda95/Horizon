@@ -5,9 +5,9 @@ import type {Entry} from '../../hooks/household-data';
 // payment also marks the others of the same payee and of a close amount.
 type FixedEntry=Pick<Entry,'id'|'kind'|'label'|'amount'|'date'|'expenseType'|'flowType'>;
 const close=(a:number,b:number)=>Math.abs(a-b)<=Math.max(a,b)*0.25;
-export function fixedExpenses<T extends FixedEntry>(entries:T[],detected:Pick<Recurring,'ids'|'kind'>[]):Set<string>{
+export function fixedExpenses<T extends FixedEntry>(entries:T[],detected:Pick<Recurring,'ids'|'kind'>[],betweenMembers?:Set<string>):Set<string>{
  const found=new Set(detected.filter(d=>d.kind==='expense').flatMap(d=>d.ids)),choices=new Map<string,T[]>(),result=new Set<string>();
- const spending=entries.filter(e=>e.kind==='expense'&&e.flowType==='standard');
+ const spending=entries.filter(e=>e.kind==='expense'&&(e.flowType==='standard'||betweenMembers?.has(e.id)));
  for(const e of spending){const key=e.expenseType&&payeeKey(e);if(key)choices.set(key,[...(choices.get(key)||[]),e])}
  for(const list of choices.values())list.sort((a,b)=>b.date.localeCompare(a.date));
  for(const e of spending){const key=payeeKey(e),choice=e.expenseType||(key&&choices.get(key)?.find(c=>close(c.amount,e.amount))?.expenseType);if(choice?choice==='recurring':found.has(e.id))result.add(e.id)}
