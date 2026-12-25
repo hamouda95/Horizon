@@ -130,7 +130,7 @@ export default function BudgetWorkspace({
             value: unavailable ? '—' : allocated.length ? money(Math.abs(margin)) : 'À définir',
             note:
               allocated.length && spent > allocatedSpent
-                ? 'Dont ' + money(spent - allocatedSpent) + ' hors enveloppe, non comparés'
+                ? 'En plus, hors enveloppe : ' + money(spent - allocatedSpent)
                 : undefined,
             hint:
               spent > allocatedSpent

@@ -8540,9 +8540,9 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Your session has expired. Sign in again.',
     ar: 'انتهت جلستك. سجّل الدخول من جديد.',
   },
-  'Dont {0} hors enveloppe, non comparés': {
-    en: 'Including {0} outside envelopes, not compared',
-    ar: 'منها {0} خارج الظروف، دون مقارنة',
+  'En plus, hors enveloppe : {0}': {
+    en: 'Also spent outside envelopes: {0}',
+    ar: 'إضافة إلى ذلك خارج الظروف: {0}',
   },
   'Déconnecter Horizon sur tous vos appareils, y compris celui-ci ?': {
     en: 'Sign out of Horizon on all your devices, including this one?',
