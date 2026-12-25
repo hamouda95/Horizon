@@ -3652,3 +3652,10 @@ html[lang='ar'] :is(strong, td, .amount, .simple-main strong) {
     overflow: visible;
   }
 }
+/* Petits textes cliquables : contraste d'au moins 4,5 sur leur fond. */
+.app :is(.textbtn, .logout, .avatar, .archived-badge, .periodlabel):not(.delete, .danger) {
+  color: light-dark(#48614f, #b4c6b8);
+}
+.app .textbtn:hover {
+  color: var(--ink);
+}
