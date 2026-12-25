@@ -271,9 +271,7 @@ export default function CompactOverview({
           {(() => {
             const own = entries.filter(
                 (e) =>
-                  budgetMonth(e) === month &&
-                  e.date <= today &&
-                  ['standard', 'review'].includes(e.flowType || 'standard'),
+                  budgetMonth(e) === month && e.date <= today && (e.flowType || 'standard') === 'standard',
               ),
               slices = (kind: 'income' | 'expense') =>
                 own.filter((e) => e.kind === kind).map((e) => ({ name: e.category, amount: e.amount }));

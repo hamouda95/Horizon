@@ -61,3 +61,24 @@ it('ignore les paramètres enregistrés invalides', () => {
   expect(p.surface).toBe(80);
   expect(p.child_costs.nursery).toBe(0);
 });
+it('place le congé l’année de la naissance et ne compte les enfants qu’une fois la première année', () => {
+  const later = project(
+    base({
+      start_year: 2027,
+      child1_year: 2030,
+      child2_year: 0,
+      leave_loss: 6000,
+      first_year_child_costs: 0,
+    }),
+  );
+  expect(later.monthlySaving).toBe(2000);
+  const two = base({
+    start_year: 2027,
+    child1_year: 2020,
+    child2_year: 2024,
+    first_year_child_costs: 9000,
+    second_child_tax: 0,
+    leave_loss: 0,
+  });
+  expect(project(two).monthlySaving).toBe((24000 - 9000) / 12);
+});

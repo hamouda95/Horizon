@@ -8,6 +8,7 @@ export type ObligationSchedule = {
   frequency: string;
   due_day: number;
   due_month: number | null;
+  created_at?: string;
 };
 export type Settlement = { id: string; obligation_id: string; entry_id: string; settled_month: string };
 export function obligationsForMonth<T extends ObligationSchedule>(
@@ -18,27 +19,36 @@ export function obligationsForMonth<T extends ObligationSchedule>(
 ) {
   const [year, monthNumber] = month.split('-').map(Number);
   const lastDay = new Date(year, monthNumber, 0).getDate();
-  return rows
-    .filter((row) => row.frequency === 'monthly' || row.due_month === monthNumber)
-    .map((row) => {
-      const day = Math.min(row.due_day, lastDay),
-        dueDate = `${month}-${String(day).padStart(2, '0')}`;
-      const settlement = settlements.find(
-        (s) => s.obligation_id === row.id && s.settled_month === month + '-01',
-      );
-      return {
-        ...row,
-        day,
-        dueDate,
-        settlement,
-        status: settlement
-          ? ('paid' as const)
-          : dueDate < today
-            ? ('overdue' as const)
-            : ('pending' as const),
-      };
-    })
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return (
+    rows
+      .filter((row) => row.frequency === 'monthly' || row.due_month === monthNumber)
+      // A bill is not late for the months before it was entered, unless one of them was settled on purpose.
+      .filter(
+        (row) =>
+          !row.created_at ||
+          row.created_at.slice(0, 7) <= month ||
+          settlements.some((s) => s.obligation_id === row.id && s.settled_month === month + '-01'),
+      )
+      .map((row) => {
+        const day = Math.min(row.due_day, lastDay),
+          dueDate = `${month}-${String(day).padStart(2, '0')}`;
+        const settlement = settlements.find(
+          (s) => s.obligation_id === row.id && s.settled_month === month + '-01',
+        );
+        return {
+          ...row,
+          day,
+          dueDate,
+          settlement,
+          status: settlement
+            ? ('paid' as const)
+            : dueDate < today
+              ? ('overdue' as const)
+              : ('pending' as const),
+        };
+      })
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  );
 }
 
 type PaymentCandidate = { id: string; date: string; amount: number };

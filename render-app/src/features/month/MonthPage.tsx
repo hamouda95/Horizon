@@ -120,7 +120,7 @@ export default function MonthPage({
   const detected = useMemo(
     () =>
       detections(entries, (e) => accountOf(e)?.id, ownerOf, people, today).filter(
-        (d) => person || !d.betweenMembers,
+        (d) => d.cadence === 'monthly' && (person || !d.betweenMembers),
       ),
     [entries, accountOf, ownerOf, people, person, today],
   );
@@ -279,14 +279,15 @@ export default function MonthPage({
       fixedPart = -(groups.fixed.categories.find((f) => f.categoryId === c.categoryId)?.cents || 0),
       limit = cap === undefined ? null : Math.max(0, cap - fixedPart),
       spent = -c.cents,
-      over = limit !== null && spent > limit;
+      over = limit !== null && spent > limit,
+      excess = cap === undefined ? 0 : fixedPart + spent - cap;
     return folded(
       'daily/' + c.categoryId,
       displayText(c.label),
       limit === null ? (
         plural(c.entries.length, 'achat', 'achats')
       ) : over ? (
-        <span className="simple-over">{`Budget dépassé de ${round(spent - limit)}`}</span>
+        <span className="simple-over">{`Budget dépassé de ${round(excess)}`}</span>
       ) : (
         <span>{`Reste ${round(limit - spent)} sur ${round(limit)}`}</span>
       ),

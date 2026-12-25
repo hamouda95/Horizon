@@ -7909,14 +7909,14 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Based on the type chosen in the filters. Click a category to filter the list.',
     ar: 'حسب النوع المختار في عوامل التصفية. انقر على فئة لتصفية القائمة.',
   },
-  'Mouvements courants et à vérifier, hors virements internes, épargne, placements et prêts. Cliquez sur une catégorie pour filtrer la liste.':
+  'Mouvements courants, hors opérations à vérifier, virements internes, épargne, placements et prêts. Cliquez sur une catégorie pour filtrer la liste.':
     {
-      en: 'Everyday and to-check movements, excluding internal transfers, savings, investments and loans. Click a category to filter the list.',
-      ar: 'الحركات العادية والتي تحتاج مراجعة، دون التحويلات الداخلية والادخار والاستثمارات والقروض. انقر على فئة لتصفية القائمة.',
+      en: 'Everyday movements, excluding operations to check, internal transfers, savings, investments and loans. Click a category to filter the list.',
+      ar: 'الحركات العادية، دون العمليات التي تحتاج مراجعة والتحويلات الداخلية والادخار والاستثمارات والقروض. انقر على فئة لتصفية القائمة.',
     },
-  'Mouvements courants et à vérifier, hors virements internes, épargne, placements et prêts.': {
-    en: 'Everyday and to-check movements, excluding internal transfers, savings, investments and loans.',
-    ar: 'الحركات العادية والتي تحتاج مراجعة، دون التحويلات الداخلية والادخار والاستثمارات والقروض.',
+  'Mouvements courants, hors opérations à vérifier, virements internes, épargne, placements et prêts.': {
+    en: 'Everyday movements, excluding operations to check, internal transfers, savings, investments and loans.',
+    ar: 'الحركات العادية، دون العمليات التي تحتاج مراجعة والتحويلات الداخلية والادخار والاستثمارات والقروض.',
   },
   'Hors virements internes, épargne, placements et prêts.': {
     en: 'Excluding internal transfers, savings, investments and loans.',
@@ -8323,9 +8323,9 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Bank statements, then pending manual entries',
     ar: 'كشوف البنك ثم الإدخالات اليدوية المعلقة',
   },
-  'Tant qu’elle est positive, l’année tient.': {
-    en: 'As long as it is positive, the year is on track.',
-    ar: 'ما دام موجبًا فالسنة ضمن الميزانية.',
+  'Mois terminés. Tant qu’elle est positive, l’année tient.': {
+    en: 'Finished months. As long as it is positive, the year is on track.',
+    ar: 'الأشهر المنتهية. ما دام موجبًا فالسنة ضمن الميزانية.',
   },
   'Prévu et réel': {
     en: 'Planned and actual',

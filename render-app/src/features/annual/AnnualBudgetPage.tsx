@@ -293,7 +293,7 @@ export default function AnnualBudgetPage({
           {
             label: 'Marge depuis janvier',
             value: money(margin),
-            hint: 'Tant qu’elle est positive, l’année tient.',
+            hint: 'Mois terminés. Tant qu’elle est positive, l’année tient.',
             tone: margin < 0 ? 'negative' : '',
           },
         ]}

@@ -11,6 +11,7 @@ const median = (values: number[]) => {
 export function financialInsights(entries: Entry[], today: string) {
   const month = today.slice(0, 7),
     day = Number(today.slice(8, 10)),
+    lastDay = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate(),
     actual = financialPeriod(entries, month, today);
   const history = [-1, -2, -3]
     .map((offset) => {
@@ -25,7 +26,10 @@ export function financialInsights(entries: Entry[], today: string) {
       ? actual.expense +
         median(
           history.map((rows) =>
-            rows.filter((e) => Number(e.date.slice(8, 10)) > day).reduce((n, e) => n + e.amount, 0),
+            // A payment made on the 31st is due on the last day of a shorter month.
+            rows
+              .filter((e) => Math.min(Number(e.date.slice(8, 10)), lastDay) > day)
+              .reduce((n, e) => n + e.amount, 0),
           ),
         )
       : null;

@@ -85,7 +85,11 @@ it('juge la fraîcheur d’après le relevé du compte et reconnaît un virement
       e('VIR SEPA RECU', 12000, '2026-09-11', { kind: 'income', flowType: 'review', acc: 'b' }),
       e('X', 500, '2026-12-20'),
     ]).map((f) => [f.amount, f.confidence]),
-  ).toEqual([[270000, 'sure']]);
+  ).toEqual([[270000, 'possible']]);
+  // Classé comme revenu courant, le même virement devient sûr.
+  expect(run(wage.map((w) => ({ ...w, flowType: 'standard' as const }))).map((f) => f.confidence)).toEqual([
+    'sure',
+  ]);
   expect(run(wage.slice(2)).map((f) => f.confidence)).toEqual(['possible']);
 });
 const item = (x: Partial<FixedItem>): FixedItem => ({
@@ -145,8 +149,8 @@ it('respecte début, fin et rythme annuel, et se rabat sur l’historique sans b
   );
   expect(months.map((m) => [m.fixed, m.variable, m.basis])).toEqual([
     [0, 10000, 'history'],
-    [1000, 9000, 'history'],
-    [9000, 1000, 'history'],
+    [1000, 10000, 'history'],
+    [9000, 10000, 'history'],
   ]);
 });
 it('laisse la correction du foyer remplacer la détection, même si le montant bouge un peu', () => {
@@ -185,4 +189,100 @@ it('prend la médiane de trois mois complets', () => {
     ),
   ).toBe(300);
   expect(usualSpending([], '2026-12')).toBeNull();
+});
+const months = (label: string, amount: number, dates: string[], x = {}) =>
+  dates.map((d) => e(label, amount, d, x));
+const last4 = ['2026-09-05', '2026-10-05', '2026-11-05', '2026-12-05'];
+it('ajoute une dépense nouvelle ou annuelle au quotidien habituel, sans compter deux fois le fixe connu', () => {
+  const rows = [
+      ...months('PRLV BAILLEUR', 60000, last4),
+      ...['BOUCHER', 'PRIMEUR', 'POISSON'].map((shop, i) => e(shop, 40000, `2026-${['09', 10, 11][i]}-12`)),
+    ],
+    found = run(rows).map((d) => ({ ...d, personId: null, betweenMembers: false })),
+    { fixed } = fixedItems([], found, '2027-01');
+  expect(usualSpending(rows, '2026-12', fixed)).toBe(40000);
+  const extra = item({ amount: 60000, cadence: 'yearly', start: '2027-03', categoryId: 'autre' });
+  expect(
+    forecastMonths(
+      [...fixed, extra],
+      [],
+      usualSpending(rows, '2026-12', [...fixed, extra]),
+      '2027-01',
+      3,
+    ).map((m) => m.result),
+  ).toEqual([-100000, -100000, -160000]);
+  // Un loyer saisi à la main n'est pas compté en plus de celui de l'historique.
+  expect(usualSpending(rows, '2026-12', [item({ amount: 60000 })])).toBe(40000);
+});
+it('retire un abonnement sans toucher à l’autre du même fournisseur', () => {
+  const found = run([
+      ...months('PRLV TELECOM', 1999, last4),
+      ...months('PRLV TELECOM', 2499, ['2026-09-20', '2026-10-20', '2026-11-20', '2026-12-20']),
+    ]).map((d) => ({ ...d, personId: null, betweenMembers: false })),
+    small = found.find((d) => d.amount === 1999)!;
+  expect(found).toHaveLength(2);
+  const ignored = {
+    id: 's',
+    kind: 'expense',
+    label: 'x',
+    category_id: null,
+    amount_cents: 1999,
+    cadence: 'monthly',
+    start_month: '2027-01-01',
+    end_month: null,
+    match_key: small.key,
+    status: 'ignored',
+    person_id: null,
+    between_members: false,
+  } as ForecastItem;
+  expect(fixedItems([ignored], found, '2027-01').fixed.map((f) => f.amount)).toEqual([2499]);
+});
+it('garde un salaire dont le motif cite le membre, et un commerçant qui porte son nom de famille', () => {
+  expect(
+    run(months('VIR SEPA RECU SOCIETE FICTIVE · SALAIRE CAMILLE DURAND', 250000, last4, { kind: 'income' })),
+  ).toHaveLength(1);
+  expect(run(months('PRLV DURAND OPTIQUE', 2500, last4))).toHaveLength(1);
+});
+it('suit chaque compte quand deux membres paient le même fournisseur', () => {
+  const found = run([
+    ...months('PRLV MUTUELLE', 4500, last4),
+    ...months('PRLV MUTUELLE', 4500, last4, { acc: 'b' }),
+  ]);
+  expect(found.map((f) => f.amount)).toEqual([4500, 4500]);
+  const { fixed } = fixedItems(
+    [],
+    found.map((d) => ({ ...d, personId: null, betweenMembers: false })),
+    '2027-01',
+  );
+  expect(new Set(fixed.map((f) => f.id)).size).toBe(2);
+});
+it('suit une augmentation, sans enchaîner des achats isolés', () => {
+  const pay = (amount: number, dates: string[]) =>
+    months('VIR SEPA EMPLOYEUR FICTIF', amount, dates, { kind: 'income' });
+  expect(
+    run([
+      ...pay(200000, ['2026-07-28', '2026-08-28', '2026-09-28', '2026-10-28']),
+      ...pay(230000, ['2026-11-28', '2026-12-23']),
+    ]).map((f) => [f.amount, f.confidence]),
+  ).toEqual([[230000, 'sure']]);
+  expect(
+    run([
+      e('CB LIBRAIRIE', 3000, '2026-10-05'),
+      e('CB LIBRAIRIE', 4000, '2026-11-05'),
+      e('CB LIBRAIRIE', 5500, '2026-12-05'),
+    ]),
+  ).toEqual([]);
+});
+it('propose une charge annuelle à sa prochaine date, sans la compter d’office', () => {
+  const found = run([
+      e('PRLV ASSURANCE AUTO', 60000, '2025-03-10'),
+      e('PRLV ASSURANCE AUTO', 62000, '2026-03-12'),
+    ]),
+    { fixed, pending } = fixedItems(
+      [],
+      found.map((d) => ({ ...d, personId: null, betweenMembers: false })),
+      '2027-01',
+    );
+  expect(fixed).toEqual([]);
+  expect(pending.map((p) => [p.cadence, p.start, p.amount])).toEqual([['yearly', '2027-03', 62000]]);
 });

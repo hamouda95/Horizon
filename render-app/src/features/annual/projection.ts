@@ -249,7 +249,9 @@ export function project(p: ProjectionParameters): {
       events: string[] = [];
     const child1 = p.child1_year ? year - p.child1_year : -1,
       child2 = p.child2_year ? year - p.child2_year : -1;
-    const leave = (n === 0 && p.child1_year > 0 && child1 <= 1) || (p.child2_year > 0 && child2 === 0);
+    const leave =
+      (p.child1_year > 0 && (child1 === 0 || (n === 0 && child1 === 1))) ||
+      (p.child2_year > 0 && child2 === 0);
     const income =
       grow(
         (p.monthly_income * 12 + p.yearly_bonus) * (1 - p.non_deductible) -
@@ -262,7 +264,7 @@ export function project(p: ProjectionParameters): {
     // The first year follows the detailed annual budget; the next ones the cost of each stage.
     const children =
       (n === 0 ? p.first_year_child_costs : child1 < 0 ? 0 : grow(childCost(child1), p.inflation, n)) +
-      (child2 < 0 ? 0 : grow(childCost(child2), p.inflation, n));
+      (child2 < 0 || n === 0 ? 0 : grow(childCost(child2), p.inflation, n));
     const carDue =
       p.car_year > 0 &&
       year >= p.car_year &&

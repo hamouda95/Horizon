@@ -68,8 +68,13 @@ it('compare le prévu au réel sans compter transferts ni opérations futures', 
     categoryId: 'c',
     planned: 7000,
     real: 5000,
+    // Février n'est pas terminé : la marge s'arrête à janvier.
+    plannedToDate: 7000,
+    realToDate: 4000,
+  });
+  expect(monthRows([line({})], entries, 2027, 2, '2027-03-01')[0]).toMatchObject({
     plannedToDate: 14000,
-    realToDate: 9000,
+    realToDate: 9800,
   });
   expect(rows[1]).toMatchObject({ categoryId: 'autre', planned: 0, real: 300 });
 });

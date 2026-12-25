@@ -2,7 +2,8 @@ import { hasNoCounterparty, counterpartyPart, normalizeMerchant } from '../class
 import type { Entry } from '../../hooks/household-data';
 
 // Finds in the bank history what comes back every month: same payer or shop, close amount, close day.
-// "sure" was seen in three months or more, five when the bank names nobody; "possible" waits for a confirmation.
+// "sure" was seen in three months or more, five when the bank names nobody; "possible" waits for a confirmation, as do
+// yearly payments and money received that the household has not classified yet.
 type HistoryEntry = Pick<
   Entry,
   'id' | 'kind' | 'label' | 'amount' | 'date' | 'bankTransactionId' | 'flowType' | 'categoryId'
@@ -17,9 +18,11 @@ export type Recurring = {
   months: number;
   lastDate: string;
   confidence: 'sure' | 'possible';
+  cadence: 'monthly' | 'yearly';
   ids: string[];
 };
 const minimumCents = 300,
+  yearlyMinimumCents = 2000,
   anonymousMinimumCents = 5000;
 const median = (values: number[]) => {
   const s = [...values].sort((a, b) => a - b),
@@ -57,15 +60,73 @@ function amountGroups<T extends HistoryEntry>(rows: T[]): T[][] {
   }
   return groups;
 }
+/** Same payee before and after a raise: a rhythm of three months or more stops where a new amount, already seen twice,
+ *  takes over. Isolated purchases are never chained. */
+function joinRaises<T extends HistoryEntry>(groups: T[][]): T[][] {
+  const first = (g: T[]) => g.reduce((d, r) => (r.date < d ? r.date : d), g[0].date),
+    last = (g: T[]) => g.reduce((d, r) => (r.date > d ? r.date : d), g[0].date),
+    level = (g: T[]) => median(g.map((r) => r.amount));
+  const ordered = [...groups].sort((a, b) => first(a).localeCompare(first(b))),
+    joined: T[][] = [];
+  for (const group of ordered) {
+    const before = joined.find((g) => {
+      const gap = daysBetween(last(g), first(group)),
+        newest = g.filter((r) => r.date === last(g)),
+        ratio = level(group) / level(newest);
+      return g.length >= 3 && group.length >= 2 && gap >= 20 && gap <= 40 && ratio >= 0.67 && ratio <= 1.5;
+    });
+    if (before) before.push(...group);
+    else joined.push([...group]);
+  }
+  return joined;
+}
+/** A named payee seen only once a year, at the same season and for a close amount. */
+function yearly<T extends HistoryEntry>(key: string, all: T[], today: string): Recurring | null {
+  if (key.includes('|?') || all.length < 2 || all.length > 6) return null;
+  const rows = [...all].sort((a, b) => b.date.localeCompare(a.date)),
+    amounts = rows.map((r) => r.amount);
+  if (Math.min(...amounts) < yearlyMinimumCents || Math.min(...amounts) < Math.max(...amounts) * 0.75)
+    return null;
+  for (let i = 1; i < rows.length; i++)
+    if (Math.abs(daysBetween(rows[i].date, rows[i - 1].date) - 365) > 20) return null;
+  if (daysBetween(rows[0].date, today) > 385) return null;
+  return {
+    key: key + '|y' + Math.round(Math.log(amounts[0]) / Math.log(1.25)),
+    kind: rows[0].kind,
+    label: rows[0].label,
+    categoryId: rows[0].categoryId,
+    amount: amounts[0],
+    day: Number(rows[0].date.slice(8, 10)),
+    months: rows.length,
+    lastDate: rows[0].date,
+    ids: rows.map((r) => r.id),
+    confidence: 'possible',
+    cadence: 'yearly',
+  };
+}
+
 export function detectRecurring<T extends HistoryEntry>(
   entries: T[],
   accountId: (entry: T) => string | undefined,
   memberNames: string[],
   today: string,
 ): Recurring[] {
-  const members = new Set(
-    memberNames.flatMap((n) => normalizeMerchant(n).split(' ')).filter((w) => w.length >= 4),
-  );
+  const memberWords = memberNames.map((n) =>
+      normalizeMerchant(n)
+        .split(' ')
+        .filter((w) => w.length >= 3),
+    ),
+    anyMember = new Set(memberWords.flat());
+  // The payee is a member when it holds a whole member name, or nothing but words of their names. A shop that shares a
+  // family name, or a wage whose reason quotes the member, is kept.
+  const isMember = (label: string) => {
+    const words = normalizeMerchant(counterpartyPart(label)).split(' ').filter(Boolean);
+    return (
+      words.length > 0 &&
+      (memberWords.some((name) => name.length > 0 && name.every((w) => words.includes(w))) ||
+        words.every((w) => anyMember.has(w)))
+    );
+  };
   const groups = new Map<string, T[]>(),
     lastSeen = new Map<string, string>();
   for (const e of entries) {
@@ -74,52 +135,71 @@ export function detectRecurring<T extends HistoryEntry>(
     if (e.date > (lastSeen.get(account) || '')) lastSeen.set(account, e.date);
     if (
       e.amount < minimumCents ||
-      !(e.flowType === 'standard' || (e.flowType === 'review' && e.kind === 'income'))
+      !(e.flowType === 'standard' || (e.flowType === 'review' && e.kind === 'income')) ||
+      isMember(e.label)
     )
       continue;
-    const words = normalizeMerchant(e.label);
-    if (words.split(' ').some((w) => members.has(w))) continue;
     const payee = payeeKey(e);
     if (!payee && e.amount < anonymousMinimumCents) continue;
     const key = payee || e.kind + '|?' + account;
-    groups.set(key, [...(groups.get(key) || []), e]);
+    const list = groups.get(key);
+    if (list) list.push(e);
+    else groups.set(key, [e]);
   }
   const found: Recurring[] = [];
-  for (const [key, all] of groups)
-    for (const rows of amountGroups(all)) {
-      if (rows.length < 2) continue;
-      const recent = [...rows].sort((a, b) => b.date.localeCompare(a.date)),
-        latest = recent[0];
-      // The latest statement of that account must still show it, give or take a cycle.
-      if (daysBetween(latest.date, lastSeen.get(accountId(latest) || '') || latest.date) > 40) continue;
-      const days = rows.map((r) => Number(r.date.slice(8, 10))),
-        day = days.reduce(
-          (best, d) =>
-            days.reduce((n, x) => n + dayDistance(x, d), 0) <
-            days.reduce((n, x) => n + dayDistance(x, best), 0)
-              ? d
-              : best,
-          days[0],
-        );
-      if (days.filter((d) => dayDistance(d, day) <= 7).length < rows.length * 0.7) continue;
-      const seen = [...new Set(cycles(rows, day))].sort((a, b) => a - b),
-        span = seen[seen.length - 1] - seen[0] + 1;
-      if (rows.length > seen.length * 1.34 || seen.length < span * 0.75) continue;
-      const amounts = recent.slice(0, 3).map((r) => r.amount),
-        stable = Math.abs(rows[0].amount - rows[rows.length - 1].amount) <= rows[0].amount * 0.02;
-      if (seen.length < 3 && !(seen.length === 2 && stable)) continue;
-      found.push({
-        key: key + '|' + Math.round(Math.log(median(amounts)) / Math.log(1.25)),
-        kind: latest.kind,
-        label: latest.label,
-        categoryId: latest.categoryId,
-        amount: median(amounts),
-        day,
-        months: seen.length,
-        lastDate: latest.date,
-        ids: rows.map((r) => r.id),
-        confidence: seen.length >= (key.includes('|?') ? 5 : 3) ? 'sure' : 'possible',
-      });
+  const examine = (key: string, rows: T[]): void => {
+    if (rows.length < 2) return;
+    const recent = [...rows].sort((a, b) => b.date.localeCompare(a.date)),
+      latest = recent[0];
+    // The latest statement of that account must still show it, give or take a cycle.
+    const fresh = daysBetween(latest.date, lastSeen.get(accountId(latest) || '') || latest.date) <= 40;
+    const days = rows.map((r) => Number(r.date.slice(8, 10))),
+      day = days.reduce(
+        (best, d) =>
+          days.reduce((n, x) => n + dayDistance(x, d), 0) < days.reduce((n, x) => n + dayDistance(x, best), 0)
+            ? d
+            : best,
+        days[0],
+      );
+    const seen = [...new Set(cycles(rows, day))].sort((a, b) => a - b),
+      span = seen[seen.length - 1] - seen[0] + 1,
+      byAccount = new Map<string, T[]>();
+    if (rows.length > seen.length * 1.34) {
+      // Two members paying the same insurer, or paid by the same employer: each account has its own rhythm.
+      for (const r of rows)
+        byAccount.set(accountId(r) || '', [...(byAccount.get(accountId(r) || '') || []), r]);
+      if (byAccount.size > 1) for (const part of byAccount.values()) examine(key, part);
+      return;
     }
+    if (!fresh || days.filter((d) => dayDistance(d, day) <= 7).length < rows.length * 0.7) return;
+    if (seen.length < span * 0.75) return;
+    // After a raise, the forecast follows the new amount.
+    const current = recent.filter((r) => Math.abs(r.amount - latest.amount) <= latest.amount * 0.1),
+      amount = median(current.slice(0, 3).map((r) => r.amount)),
+      amounts = rows.map((r) => r.amount),
+      stable = Math.max(...amounts) - Math.min(...amounts) <= Math.max(...amounts) * 0.02;
+    if (seen.length < 3 && !(seen.length === 2 && stable)) return;
+    found.push({
+      key: key + '|' + Math.round(Math.log(amount) / Math.log(1.25)),
+      kind: latest.kind,
+      label: latest.label,
+      categoryId: latest.categoryId,
+      amount,
+      day,
+      months: seen.length,
+      lastDate: latest.date,
+      ids: rows.map((r) => r.id),
+      confidence:
+        latest.flowType !== 'review' && seen.length >= (key.includes('|?') ? 5 : 3) ? 'sure' : 'possible',
+      cadence: 'monthly',
+    });
+  };
+  for (const [key, all] of groups) {
+    const before = found.length;
+    for (const rows of key.includes('|?') ? amountGroups(all) : joinRaises(amountGroups(all)))
+      examine(key, rows);
+    const once = found.length === before && yearly(key, all, today);
+    if (once) found.push(once);
+  }
   return found.sort((a, b) => b.amount - a.amount);
 }

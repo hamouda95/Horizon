@@ -183,7 +183,7 @@ export default function OperationsPage({
                 e.date <= localToday() &&
                 matchesFilters(e, { ...filters, category: '' }, ctx, month) &&
                 matchesQuery(e, query, ctx) &&
-                (flow || ['standard', 'review'].includes(e.flowType || 'standard')),
+                (flow || (e.flowType || 'standard') === 'standard'),
             )
             .map((e) => ({ name: e.category, amount: e.amount }))
         : [],

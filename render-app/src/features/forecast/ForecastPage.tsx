@@ -132,7 +132,7 @@ export default function ForecastPage({
   const months = useMemo(
     () =>
       // The annual budget is the household's: a personal view relies on the person's own spending.
-      forecastMonths(fixed, person ? [] : lines, usualSpending(own, current), first, count),
+      forecastMonths(fixed, person ? [] : lines, usualSpending(own, current, fixed), first, count),
     [fixed, lines, own, person, current, first, count],
   );
   // A statement left behind hides recent income and spending: say which accounts are late.
@@ -391,7 +391,9 @@ export default function ForecastPage({
                       </small>
                     </span>
                     <span className="flow-tag">
-                      {plural(i.months || 0, 'mois constaté', 'mois constatés')}
+                      {i.cadence === 'yearly'
+                        ? 'Une fois par an'
+                        : plural(i.months || 0, 'mois constaté', 'mois constatés')}
                     </span>
                     <strong>{exact(i.amount)}</strong>
                     <button type="button" className="primary" disabled={busy} onClick={() => keep(i)}>

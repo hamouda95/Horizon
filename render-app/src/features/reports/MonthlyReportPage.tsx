@@ -135,7 +135,7 @@ export default function MonthlyReportPage({
   );
   const slices = (kind: 'income' | 'expense') =>
     p.rows
-      .filter((e) => e.kind === kind && ['standard', 'review'].includes(e.flowType || 'standard'))
+      .filter((e) => e.kind === kind && (e.flowType || 'standard') === 'standard')
       .map((e) => ({ name: e.category, amount: e.amount }));
   const donuts = (
     <div className="overview-donuts">
@@ -154,7 +154,7 @@ export default function MonthlyReportPage({
         emptyText="Aucune sortie d’argent sur ce mois."
       />
       <InfoTip>
-        Mouvements courants et à vérifier, hors virements internes, épargne, placements et prêts.
+        Mouvements courants, hors opérations à vérifier, virements internes, épargne, placements et prêts.
       </InfoTip>
     </div>
   );
