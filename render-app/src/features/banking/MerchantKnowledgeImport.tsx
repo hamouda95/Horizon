@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { FileUp } from 'lucide-react';
 import { appCurrency } from '../../lib/currency';
@@ -89,7 +90,7 @@ export default function MerchantKnowledgeImport({
       setKnowledgeFileName(file.name);
       setKnowledgeCategoryMap(categoriesMap);
     } catch (e) {
-      setError((e as Error).message || 'Ce fichier de connaissance n’a pas pu être lu.');
+      setError(errorMessage(e, 'Ce fichier de connaissance n’a pas pu être lu.'));
     }
   }
   async function importMerchantKnowledge() {
@@ -182,7 +183,7 @@ export default function MerchantKnowledgeImport({
       setKnowledgeRows([]);
       setKnowledgeFileName('');
     } catch (e) {
-      setError((e as Error).message || 'Les règles de classement n’ont pas pu être enregistrées.');
+      setError(errorMessage(e, 'Les règles de classement n’ont pas pu être enregistrées.'));
     } finally {
       setBusy(false);
     }
@@ -196,7 +197,7 @@ export default function MerchantKnowledgeImport({
       setMerchantRules((rows) => rows.filter((other) => ruleKey(other) !== ruleKey(rule)));
       setNotice('Règle retirée de la mémoire du foyer.');
     } catch (e) {
-      setError((e as Error).message || 'Impossible de retirer cette règle.');
+      setError(errorMessage(e, 'Impossible de retirer cette règle.'));
     } finally {
       setBusy(false);
     }

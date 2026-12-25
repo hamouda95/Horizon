@@ -1,3 +1,5 @@
+import { shortDate } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import { CheckCircle2, FileUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import InfoTip from '../../components/InfoTip';
@@ -222,7 +224,7 @@ export default function HouseholdBankingPage({
       );
       if (!accountId && accountRows[0]) setAccountId(accountRows[0].id);
     } catch (e) {
-      setError((e as Error).message || 'Impossible de charger les comptes bancaires.');
+      setError(errorMessage(e, 'Impossible de charger les comptes bancaires.'));
     } finally {
       setLoading(false);
     }
@@ -449,12 +451,12 @@ export default function HouseholdBankingPage({
       } else if (data.transactions.length) {
         setFileFeedback({
           kind: 'success',
-          message: `${data.transactions.length} opération${data.transactions.length === 1 ? '' : 's'} détectée${data.transactions.length === 1 ? '' : 's'}. Vérifiez-les avant l’import.`,
+          message: `${plural(data.transactions.length, 'opération détectée', 'opérations détectées')}. Vérifiez avant d’importer.`,
         });
       } else setFileFeedback({ kind: 'error', message: 'Aucune opération détectée dans ce fichier.' });
       await onImported();
     } catch (e) {
-      setFileFeedback({ kind: 'error', message: (e as Error).message || 'Le relevé n’a pas pu être lu.' });
+      setFileFeedback({ kind: 'error', message: errorMessage(e, 'Le relevé n’a pas pu être lu.') });
     } finally {
       setBusy(false);
     }
@@ -516,7 +518,7 @@ export default function HouseholdBankingPage({
         { id: 'new', name, type: newType, source, balance: newBalance, date: newBalanceDate },
       ])[0];
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
       return;
     }
     setBusy(true);
@@ -542,7 +544,7 @@ export default function HouseholdBankingPage({
         'id,name,source_name,account_type,currency,balance_cents,balance_as_of,provider,status,owner_user_id,owner_person_id',
       )
       .single();
-    if (createError) setError(createError.message);
+    if (createError) setError(errorMessage(createError));
     else {
       setAccounts((rows) => [data as Account, ...rows]);
       setAccountId(data.id);
@@ -692,7 +694,7 @@ export default function HouseholdBankingPage({
         `${plural(imported, 'opération ajoutée', 'opérations ajoutées')} au bilan${duplicates ? `; ${plural(duplicates, 'opération déjà synchronisée', 'opérations déjà synchronisées')}` : ''}. Catégories estimées automatiquement, à vérifier dans le bilan.${synced ? '' : ' Actualisez le bilan si les chiffres ne se mettent pas à jour.'}`,
       );
     } catch (e) {
-      setError((e as Error).message || 'Les opérations n’ont pas pu être ajoutées au bilan.');
+      setError(errorMessage(e, 'Les opérations n’ont pas pu être ajoutées au bilan.'));
     } finally {
       setBusy(false);
     }
@@ -1005,9 +1007,10 @@ export default function HouseholdBankingPage({
       setPreview(null);
       setMapping(null);
       setFileName('');
+      setFileFeedback(null);
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'L’import a échoué. Vérifiez l’historique avant de relancer.');
+      setError(errorMessage(e, 'L’import a échoué. Vérifiez l’historique avant de relancer.'));
     } finally {
       setBusy(false);
     }
@@ -1468,7 +1471,7 @@ export default function HouseholdBankingPage({
                       .filter((item) => item.candidateBalancesCents.length > 1)
                       .map(
                         (item) =>
-                          ` Valeurs divergentes le ${item.date}: ${item.candidateBalancesCents.map((value) => fmt(value)).join(' / ')}${item.selectedBalanceCents !== null ? ` (${fmt(item.selectedBalanceCents)} retenu par réconciliation)` : ''}.`,
+                          ` Valeurs divergentes le ${shortDate(item.date)} : ${item.candidateBalancesCents.map((value) => fmt(value)).join(' / ')}${item.selectedBalanceCents !== null ? ` (${fmt(item.selectedBalanceCents)} retenu par réconciliation)` : ''}.`,
                       )
                       .join('')}
                   </small>

@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errors';
 import { collectPages } from '../lib/pagination';
 import type { Loan } from '../lib/finance-engine';
 import { useEffect, useRef, useState } from 'react';
@@ -208,7 +209,7 @@ export function useHouseholdData(
       return true;
     } catch (e) {
       if (sequence !== loadSequence.current) return true;
-      setError((e as Error).message || 'Impossible de charger vos données.');
+      setError(errorMessage(e, 'Impossible de charger vos données.'));
       return false;
     } finally {
       if (sequence === loadSequence.current) setLoading(false);

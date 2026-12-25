@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import {
   accountGroups,
   accountsOfPerson,
@@ -231,7 +232,7 @@ export default function BankAccountManager({
       setNotice(balanceOnly ? 'Solde enregistré. Vos avoirs ont été actualisés.' : 'Compte modifié.');
       await onChanged();
     } catch (e) {
-      setError((e as Error).message || 'Modification impossible.');
+      setError(errorMessage(e, 'Modification impossible.'));
     } finally {
       setBusy(false);
     }
@@ -261,7 +262,7 @@ export default function BankAccountManager({
       setNotice(`${plural(ids.length, 'compte supprimé', 'comptes supprimés')}.`);
       await onChanged();
     } catch (e) {
-      setError((e as Error).message || 'Suppression impossible.');
+      setError(errorMessage(e, 'Suppression impossible.'));
     } finally {
       setBusy(false);
     }
@@ -292,7 +293,7 @@ export default function BankAccountManager({
       setNotice('Comptes fusionnés. Les opérations uniques et le solde le plus récent sont conservés.');
       await onChanged();
     } catch (e) {
-      setError((e as Error).message || 'Fusion impossible.');
+      setError(errorMessage(e, 'Fusion impossible.'));
     } finally {
       setBusy(false);
     }

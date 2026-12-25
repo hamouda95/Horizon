@@ -71,7 +71,7 @@ export default function HouseholdSetupDialog({
 
   return (
     <form onSubmit={onSubmit}>
-      <span className="overline">Bienvenue chez horizon</span>
+      <span className="overline">{isCreating ? 'Bienvenue chez horizon' : 'Réglages du foyer'}</span>
       <h2>{people.some((person) => person.id) ? 'Faisons évoluer votre foyer' : 'Créons votre foyer'}</h2>
       <p>
         Donnez-lui un nom, ajoutez les personnes qui le composent et choisissez les catégories qui vous

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { displayText, plural } from '../../lib/text';
 import { useMemo, useState } from 'react';
 import { supabase } from '../../lib/client';
@@ -102,7 +103,7 @@ export default function BankDuplicateReview({
       );
       await onChanged();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

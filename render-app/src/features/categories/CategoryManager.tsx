@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { displayText, plural } from '../../lib/text';
 import { useMemo, useState } from 'react';
 import {
@@ -99,7 +100,7 @@ export default function CategoryManager({
       setError(
         err.code === '23505'
           ? 'Ce nom existe déjà dans cette catégorie.'
-          : err.message || 'Impossible de terminer cette action.',
+          : errorMessage(err, 'Impossible de terminer cette action.'),
       );
       return false;
     } finally {

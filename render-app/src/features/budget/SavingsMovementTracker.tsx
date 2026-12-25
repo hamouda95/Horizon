@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
 import { displayText } from '../../lib/text';
@@ -79,7 +80,7 @@ export default function SavingsMovementTracker({
         rows.sort((a, b) => b.movement_date.localeCompare(a.movement_date) || b.id.localeCompare(a.id)),
       );
     } catch (e) {
-      setError((e as Error).message || 'Impossible de charger les mouvements d’épargne.');
+      setError(errorMessage(e, 'Impossible de charger les mouvements d’épargne.'));
     } finally {
       setLoading(false);
     }
@@ -109,7 +110,7 @@ export default function SavingsMovementTracker({
       movement_date: date,
       note: note.trim() || null,
     });
-    if (insertError) setError(insertError.message);
+    if (insertError) setError(errorMessage(insertError));
     else {
       setAmount('');
       setNote('');
@@ -126,7 +127,7 @@ export default function SavingsMovementTracker({
     setError('');
     setNotice('');
     const { error: deleteError } = await supabase.from('savings_movements').delete().eq('id', movement.id);
-    if (deleteError) setError(deleteError.message);
+    if (deleteError) setError(errorMessage(deleteError));
     else {
       setNotice('Mouvement supprimé.');
       await refresh();

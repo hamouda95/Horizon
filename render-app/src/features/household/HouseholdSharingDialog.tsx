@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { displayText } from '../../lib/text';
 import { appLocale } from '../../lib/locale';
 import { useEffect, useState } from 'react';
@@ -51,7 +52,7 @@ export default function HouseholdSharingDialog({
     setInvites((inviteResult.data || []) as Invite[]);
   }
   useEffect(() => {
-    void refresh().catch((e) => setError((e as Error).message || 'Impossible de charger les invitations.'));
+    void refresh().catch((e) => setError(errorMessage(e, 'Impossible de charger les invitations.')));
   }, [householdId, role]);
   async function createInvite(e: React.FormEvent) {
     e.preventDefault();
@@ -75,7 +76,7 @@ export default function HouseholdSharingDialog({
       setNotice('Lien créé. Il expire dans 7 jours.');
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Impossible de créer cette invitation.');
+      setError(errorMessage(e, 'Impossible de créer cette invitation.'));
     } finally {
       setBusy(false);
     }
@@ -97,7 +98,7 @@ export default function HouseholdSharingDialog({
       if (deleteError) throw deleteError;
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Impossible de révoquer cette invitation.');
+      setError(errorMessage(e, 'Impossible de révoquer cette invitation.'));
     } finally {
       setBusy(false);
     }
@@ -115,7 +116,7 @@ export default function HouseholdSharingDialog({
       await refresh();
       setNotice('Accès retiré.');
     } catch (e) {
-      setError((e as Error).message || 'Impossible de retirer ce membre.');
+      setError(errorMessage(e, 'Impossible de retirer ce membre.'));
     } finally {
       setBusy(false);
     }
@@ -136,7 +137,7 @@ export default function HouseholdSharingDialog({
       if (leaveError) throw leaveError;
       await onLeft();
     } catch (e) {
-      setError((e as Error).message || 'Impossible de quitter ce foyer.');
+      setError(errorMessage(e, 'Impossible de quitter ce foyer.'));
       setBusy(false);
     }
   }
@@ -177,7 +178,7 @@ export default function HouseholdSharingDialog({
                 maxLength={254}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Personne@exemple.fr"
+                placeholder="personne@exemple.fr"
               />
             </label>
             <p className="field-help">
@@ -216,7 +217,7 @@ export default function HouseholdSharingDialog({
               <button
                 className="textbtn"
                 type="button"
-                onClick={() => void refresh().catch((e) => setError((e as Error).message))}
+                onClick={() => void refresh().catch((e) => setError(errorMessage(e)))}
               >
                 <RefreshCw size={15} /> Actualiser
               </button>

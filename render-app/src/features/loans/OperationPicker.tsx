@@ -1,3 +1,4 @@
+import { shortDate } from '../../lib/dates';
 import { appCurrency } from '../../lib/currency';
 import { useMemo, useState } from 'react';
 import type { Entry } from '../../hooks/household-data';
@@ -35,7 +36,7 @@ export default function OperationPicker({
   );
   const option = (e: Entry) => (
     <option key={e.id} value={e.id}>
-      {e.date} · {displayText(e.label)} · {money(e.amount)}
+      {shortDate(e.date)} · {displayText(e.label)} · {money(e.amount)}
     </option>
   );
   return (

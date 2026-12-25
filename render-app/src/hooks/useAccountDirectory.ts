@@ -7,7 +7,8 @@ import type { FilterAccount } from '../lib/entry-filters';
 /** Accounts of the household and the account each imported operation came from, to filter by bank or person. */
 export function useAccountDirectory(householdId: string, version: number) {
   const [accounts, setAccounts] = useState<FilterAccount[]>([]),
-    [byTransaction, setByTransaction] = useState<Map<string, string>>(new Map());
+    [byTransaction, setByTransaction] = useState<Map<string, string>>(new Map()),
+    [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -34,9 +35,11 @@ export function useAccountDirectory(householdId: string, version: number) {
         if (error) throw error;
         if (!live) return;
         setAccounts((data || []) as FilterAccount[]);
+        setFailed(false);
         setByTransaction(new Map(links.map((l) => [l.id, l.bank_account_id])));
       } catch {
-        /* Filters by bank or person stay available on the operations that carry them. */
+        // Filters by bank or person stay available on the operations that carry them; the shell says what is missing.
+        if (live) setFailed(true);
       }
     })();
     return () => {
@@ -47,6 +50,6 @@ export function useAccountDirectory(householdId: string, version: number) {
     const index = new Map(accounts.map((a) => [a.id, a]));
     const account = (e: Entry) =>
       index.get(e.accountId || (e.bankTransactionId ? byTransaction.get(e.bankTransactionId) || '' : ''));
-    return { accounts, account };
-  }, [accounts, byTransaction]);
+    return { accounts, account, failed };
+  }, [accounts, byTransaction, failed]);
 }

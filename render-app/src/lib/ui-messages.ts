@@ -8315,9 +8315,9 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Spent this month',
     ar: 'المصروف هذا الشهر',
   },
-  'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager ».':
+  'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager mon foyer ».':
     {
-      en: 'Join the household in this invitation? It is added to yours and becomes the one displayed. You can leave it from “Share”.',
+      en: 'Join the household in this invitation? It is added to yours and becomes the one displayed. You can leave it from “Share my household”.',
       ar: 'هل تريد الانضمام إلى أسرة هذه الدعوة؟ ستُضاف إلى أسرك وتصبح المعروضة. يمكنك مغادرتها من «مشاركة».',
     },
   'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.':

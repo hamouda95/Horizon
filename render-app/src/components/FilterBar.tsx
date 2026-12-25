@@ -85,6 +85,7 @@ export default function FilterBar({
         <button
           type="button"
           className={'filter-toggle' + (active.length ? ' has-active' : '')}
+          aria-label="Filtres"
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((v) => !v)}

@@ -1,4 +1,5 @@
 // Two-step sign-in with an authenticator app (TOTP), on top of Supabase Auth MFA.
+import { errorMessage } from '../../lib/errors';
 import { supabase } from '../../lib/client';
 
 /** True when the account has a verified authenticator but this session has not passed it yet. */
@@ -26,6 +27,6 @@ export async function verifyCode(factorId: string, code: string) {
     throw Error(
       /invalid|expired/i.test(verifyError.message)
         ? 'Code incorrect ou expiré. Saisissez le code affiché maintenant dans votre application.'
-        : verifyError.message,
+        : errorMessage(verifyError),
     );
 }

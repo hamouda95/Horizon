@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { SortButton, ariaSort, sortRows, type SortState } from '../../components/SortHeader';
 import { displayText, plural } from '../../lib/text';
@@ -68,7 +69,7 @@ export default function ClassificationReferenceManager({
     try {
       setLoadedRules(await fetchRules(householdId));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   }, [householdId, providedRules]);
   useEffect(() => {
@@ -109,7 +110,7 @@ export default function ClassificationReferenceManager({
       setNotice(await task());
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Action impossible.');
+      setError(errorMessage(e, 'Action impossible.'));
     } finally {
       setBusy(false);
     }

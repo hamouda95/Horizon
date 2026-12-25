@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/client';
 import { appLocale } from '../../lib/locale';
@@ -100,7 +101,7 @@ export default function BalanceVerification({
         if (current) setMovements(rows);
       })
       .catch((e) => {
-        if (current) setLoadError((e as Error).message || 'Opérations du compte indisponibles.');
+        if (current) setLoadError(errorMessage(e, 'Opérations du compte indisponibles.'));
       });
     return () => {
       current = false;

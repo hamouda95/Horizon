@@ -1,3 +1,5 @@
+import { shortDate } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
 import { displayText } from '../../lib/text';
@@ -95,8 +97,7 @@ export default function HouseholdObligationsPage({
       setRows(obligations);
       setSettlements(payments);
     } catch (e) {
-      if (version === sequence.current)
-        setError((e as Error).message || 'Impossible de charger les échéances.');
+      if (version === sequence.current) setError(errorMessage(e, 'Impossible de charger les échéances.'));
     } finally {
       if (version === sequence.current) setLoading(false);
     }
@@ -149,7 +150,7 @@ export default function HouseholdObligationsPage({
       setNotice('Échéance rapprochée de la dépense existante. Aucun montant ajouté au budget.');
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Rapprochement impossible.');
+      setError(errorMessage(e, 'Rapprochement impossible.'));
     } finally {
       setBusy(false);
     }
@@ -171,7 +172,7 @@ export default function HouseholdObligationsPage({
       setNotice('Rapprochement annulé. La dépense reste dans le budget.');
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Impossible d’annuler ce rapprochement.');
+      setError(errorMessage(e, 'Impossible d’annuler ce rapprochement.'));
     } finally {
       setBusy(false);
     }
@@ -240,7 +241,7 @@ export default function HouseholdObligationsPage({
     const result = editingId
       ? await supabase.from('household_obligations').update(payload).eq('id', editingId)
       : await supabase.from('household_obligations').insert(payload);
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(errorMessage(result.error));
     else {
       setNotice(editingId ? 'Échéance mise à jour.' : 'Échéance ajoutée.');
       resetForm();
@@ -253,7 +254,7 @@ export default function HouseholdObligationsPage({
     setBusy(true);
     setError('');
     const { error: removeError } = await supabase.from('household_obligations').delete().eq('id', row.id);
-    if (removeError) setError(removeError.message);
+    if (removeError) setError(errorMessage(removeError));
     else {
       setNotice('Échéance supprimée.');
       if (editingId === row.id) resetForm();
@@ -410,7 +411,7 @@ export default function HouseholdObligationsPage({
                             const ranked = rankPaymentCandidates(candidates, row.amount_cents, row.dueDate),
                               option = (entry: Entry) => (
                                 <option key={entry.id} value={entry.id}>
-                                  {entry.date} · {displayText(entry.label)} · {fmt(entry.amount)}
+                                  {shortDate(entry.date)} · {displayText(entry.label)} · {fmt(entry.amount)}
                                 </option>
                               );
                             return (

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ChevronRight, Pencil } from 'lucide-react';
@@ -102,7 +103,7 @@ export default function ForecastPage({
     ]);
     if (version !== sequence.current) return;
     const failure = saved.error || plan.error;
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else {
       setItems((saved.data || []) as ForecastItem[]);
       setLines((plan.data || []) as BudgetLine[]);
@@ -151,7 +152,7 @@ export default function ForecastPage({
     setBusy(true);
     setError('');
     const { error: failure } = await action;
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else await refresh();
     setBusy(false);
     return !failure;

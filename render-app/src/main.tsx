@@ -1,3 +1,4 @@
+import { errorMessage } from './lib/errors';
 import { displayText } from './lib/text';
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -95,7 +96,7 @@ function SecondStep({ onSignOut }: { onSignOut: () => void }) {
       if (!factor) throw Error('Aucune application d’authentification n’est liée à ce compte.');
       await verifyCode(factor.id, code);
     } catch (err) {
-      setNotice((err as Error).message);
+      setNotice(errorMessage(err));
       setBusy(false);
     }
   }
@@ -272,7 +273,7 @@ function App() {
         throw Error(
           /invalid login credentials/i.test(result.error.message)
             ? 'Adresse e-mail ou mot de passe incorrect.'
-            : result.error.message,
+            : errorMessage(result.error),
         );
       rememberEmail(email);
       if (mode === 'signup' && !result.data.session)
@@ -280,7 +281,7 @@ function App() {
           'Si votre inscription est acceptée, consultez votre messagerie pour confirmer votre adresse.',
         );
     } catch (err) {
-      setNotice((err as Error).message || 'La demande n’a pas abouti. Réessayez.');
+      setNotice(errorMessage(err, 'La demande n’a pas abouti. Réessayez.'));
     } finally {
       setBusy(false);
     }
@@ -304,7 +305,7 @@ function App() {
       });
       if (error) throw error;
     } catch (err) {
-      setNotice((err as Error).message);
+      setNotice(errorMessage(err));
       setBusy(false);
     }
   }

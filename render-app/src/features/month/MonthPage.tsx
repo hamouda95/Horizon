@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useMemo, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { ChevronRight, Repeat } from 'lucide-react';
@@ -172,7 +173,9 @@ export default function MonthPage({
       .select('id')
       .maybeSingle();
     if (failure || !data)
-      setError(failure?.message || 'Modification impossible : opération introuvable ou droits insuffisants.');
+      setError(
+        errorMessage(failure, 'Modification impossible : opération introuvable ou droits insuffisants.'),
+      );
     else await onChanged();
     setBusy(false);
   }

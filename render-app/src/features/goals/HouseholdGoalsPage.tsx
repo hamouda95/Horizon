@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
 import { displayText } from '../../lib/text';
@@ -74,7 +75,7 @@ export default function HouseholdGoalsPage({
       setGoals((goalResult.data || []) as Goal[]);
       setMovements(movementRows);
     } catch (e) {
-      setError((e as Error).message || 'Impossible de charger les objectifs.');
+      setError(errorMessage(e, 'Impossible de charger les objectifs.'));
     }
     setLoading(false);
   }
@@ -113,7 +114,7 @@ export default function HouseholdGoalsPage({
     const result = editingId
       ? await supabase.from('household_savings_goals').update(payload).eq('id', editingId)
       : await supabase.from('household_savings_goals').insert(payload);
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(errorMessage(result.error));
     else {
       setNotice(editingId ? 'Objectif mis à jour.' : 'Objectif créé.');
       reset();
@@ -131,7 +132,7 @@ export default function HouseholdGoalsPage({
     setBusy(true);
     setError('');
     const { error: removeError } = await supabase.from('household_savings_goals').delete().eq('id', goal.id);
-    if (removeError) setError(removeError.message);
+    if (removeError) setError(errorMessage(removeError));
     else {
       setNotice('Objectif supprimé. Les mouvements associés restent dans le journal.');
       if (editingId === goal.id) reset();
@@ -246,8 +247,9 @@ export default function HouseholdGoalsPage({
                     return (
                       plan && (
                         <small className="goal-plan">
-                          À mettre de côté : <b>{fmt(plan.cents)} par mois</b> pendant {plan.months} mois pour
-                          tenir l’échéance
+                          {displayText(
+                            `À mettre de côté : ${fmt(plan.cents)} par mois pendant ${plan.months} mois pour tenir l’échéance`,
+                          )}
                         </small>
                       )
                     );

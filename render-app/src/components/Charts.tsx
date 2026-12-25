@@ -39,7 +39,7 @@ export function Consumption({
       <div className="consumption-body">
         <div
           className={'gauge tone-' + status.tone}
-          style={{ background: `conic-gradient(var(--meter) ${ring}%, #e8eee6 0)` }}
+          style={{ background: `conic-gradient(var(--meter) ${ring}%, var(--soft) 0)` }}
         >
           <div>
             <strong>{pct == null ? '—' : `${budgetPercentLabel(pct)} %`}</strong>

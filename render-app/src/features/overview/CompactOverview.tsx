@@ -1,3 +1,4 @@
+import { budgetedSpending } from '../budget/overall-budget';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import CategoryDonut from '../../components/CategoryDonut';
 import InfoTip from '../../components/InfoTip';
@@ -41,6 +42,8 @@ type Props = {
   householdId?: string;
   onBudgetChanged?: () => Promise<unknown>;
   budgetLabel?: string;
+  /** « capped » : le plafond est la somme des enveloppes et ne couvre que leurs catégories. */
+  budgetScope?: 'all' | 'capped';
   accountLoading?: boolean;
   receivablesCents?: number;
   duplicateCount?: number;
@@ -74,6 +77,7 @@ export default function CompactOverview({
   householdId,
   onBudgetChanged,
   budgetLabel = 'Plafond',
+  budgetScope = 'all',
   accountLoading = false,
   receivablesCents = 0,
   duplicateCount = 0,
@@ -121,11 +125,17 @@ export default function CompactOverview({
     reviewIncome = review.filter((e) => e.kind === 'income').length;
   // Until the envelopes load, the plan figure would stand in for them and could show a false overrun.
   const budgetPending = categoryBudgetsLoading;
-  const remaining = budgetCents === null || budgetPending ? null : budgetCents - totals.expense;
+  const { counted, outside } = budgetedSpending(
+    budgetScope === 'capped' ? 'envelopes' : 'plan',
+    categoryBudgets.filter((b) => b.month.slice(0, 7) === month),
+    period.byCategory,
+    totals.expense,
+  );
+  const remaining = budgetCents === null || budgetPending ? null : budgetCents - counted;
   const percent =
     budgetCents !== null && budgetCents > 0
-      ? (totals.expense / budgetCents) * 100
-      : totals.expense > 0 && budgetCents === 0
+      ? (counted / budgetCents) * 100
+      : counted > 0 && budgetCents === 0
         ? 100
         : 0;
   const lockedWealth = accounts.reduce(
@@ -208,7 +218,9 @@ export default function CompactOverview({
                     ? personal
                       ? 'Après épargne, prêts et échanges avec le foyer'
                       : 'Après remboursements, prêts, épargne et placements'
-                    : 'Plafond − sorties de consommation confirmées'}
+                    : outside > 0
+                      ? `Catégories avec plafond ; ${money(outside)} hors plafond`
+                      : 'Plafond − sorties de consommation confirmées'}
                 </small>
               </div>
             </div>

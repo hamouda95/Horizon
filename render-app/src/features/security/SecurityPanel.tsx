@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useState } from 'react';
 import { KeyRound, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
 import { supabase } from '../../lib/client';
@@ -28,7 +29,7 @@ export default function SecurityPanel({ email }: { email: string }) {
     setError('');
     setNotice('');
     void fn()
-      .catch((err) => setError((err as Error).message || 'La demande n’a pas abouti.'))
+      .catch((err) => setError(errorMessage(err, 'La demande n’a pas abouti.')))
       .finally(() => setBusy(false));
   };
 

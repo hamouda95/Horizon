@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { supabase } from '../../lib/client';
@@ -117,7 +118,7 @@ export default function ProjectionPage({
         supabase.from('household_budget_lines').select('*').eq('household_id', householdId).limit(500),
       ]);
       if (version !== sequence.current) return;
-      if (failure) setError(failure.message);
+      if (failure) setError(errorMessage(failure));
       else {
         setSaved(data ? readParameters(data.parameters) : null);
         setPlan((lines.data || []) as BudgetLine[]);
@@ -165,7 +166,7 @@ export default function ProjectionPage({
       parameters: next as unknown as Json,
       updated_at: new Date().toISOString(),
     });
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else {
       setSaved(next);
       setForm(null);

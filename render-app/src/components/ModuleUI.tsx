@@ -1,5 +1,5 @@
 import { displayText } from '../lib/text';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 
@@ -69,7 +69,8 @@ export function ModuleDrawer({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Before the page removes it: the browser then gives the keyboard back to the button that opened it.
+  useLayoutEffect(() => {
     const d = ref.current;
     if (d && !d.open) {
       d.showModal();

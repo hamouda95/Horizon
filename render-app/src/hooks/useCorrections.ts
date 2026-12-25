@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/client';
 import type { Entry } from './household-data';
@@ -121,7 +122,7 @@ export function useCorrections({
       await task();
       return true;
     } catch (e) {
-      setError((e as Error).message || 'Correction impossible.');
+      setError(errorMessage(e, 'Correction impossible.'));
       return false;
     } finally {
       setBusy(false);

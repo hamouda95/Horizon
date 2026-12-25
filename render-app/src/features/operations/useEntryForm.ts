@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useState, type FormEvent } from 'react';
 import type { Entry, Home } from '../../hooks/household-data';
 import { supabase } from '../../lib/client';
@@ -181,7 +182,7 @@ export function useEntryForm({
         );
       return true;
     } catch (e) {
-      setError((e as Error).message || 'Une erreur est survenue');
+      setError(errorMessage(e, 'Une erreur est survenue'));
       return false;
     }
   }
@@ -257,7 +258,7 @@ export function useEntryForm({
       setSubId(data.id);
       setSubName('');
     } catch (e) {
-      setError((e as Error).message || 'Impossible d’ajouter cette sous-catégorie.');
+      setError(errorMessage(e, 'Impossible d’ajouter cette sous-catégorie.'));
     } finally {
       setSaving(false);
     }
@@ -282,7 +283,9 @@ export function useEntryForm({
         category: draft.category,
         date: draft.date,
       });
-      setAmount(draft.amount);
+      // Le champ de la fiche est numérique : « 12,50 » y serait refusé et perdu.
+      const cents = parseEuroCents(draft.amount.replace(/\s/g, '').replace(',', '.'));
+      setAmount(cents ? String(cents / 100) : '');
     },
     saveQuickEntry: async (entry: QuickEntry) => {
       const saved = await save({

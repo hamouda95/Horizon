@@ -1,5 +1,5 @@
+import { errorMessage } from '../lib/errors';
 import type { User } from '@supabase/supabase-js';
-import { X } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import PersonSwitch from '../components/PersonSwitch';
@@ -41,6 +41,8 @@ import { setUiLanguage, translateUi } from '../lib/i18n';
 import { personalEntries } from '../lib/person-view';
 import { displayText, plural } from '../lib/text';
 import BudgetNotifications from './BudgetNotifications';
+import HouseholdGate from './HouseholdGate';
+import ModalShell from './ModalShell';
 import { hashForPage, isLandingVisit, pageDescriptions, pageFromHash } from './navigation';
 import SettingsDialog, {
   isLanguagePreference,
@@ -94,6 +96,15 @@ type DashboardAccount = Pick<
   | 'balance_as_of'
   | 'owner_person_id'
 >;
+const modalLabels: Record<string, string> = {
+  savings: 'Objectif d’épargne',
+  profile: 'Mon profil',
+  sharing: 'Partager mon foyer',
+  join: 'Rejoindre un foyer',
+  security: 'Sécurité',
+  settings: 'Préférences',
+  setup: 'Mon foyer',
+};
 /** Applique les ajouts et retraits du formulaire à la liste actuelle : une catégorie créée entre-temps est gardée. */
 function mergeTypes(current: string, opened: string[], edited: string[]): string[] {
   const kept = (JSON.parse(current) as string[]).filter(
@@ -177,13 +188,16 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     [entries, accountDirectory, activePeople, person],
   );
   const viewSwitch = <PersonSwitch people={holders} value={person} onChange={choosePerson} />;
-  // After a statement import, manual entries with exactly one matching bank operation are confirmed by it;
-  // the others stay in the register's list to be chosen by hand.
-  const reconcileAfterImport = useRef(false);
+  // After a statement import, a manual entry is confirmed by itself only when one operation of that very import has
+  // the same amount to the cent; the others stay in the register's list to be chosen by hand.
+  const reconcileAfterImport = useRef<Set<string> | null>(null);
   useEffect(() => {
-    if (!reconcileAfterImport.current || !home) return;
-    reconcileAfterImport.current = false;
-    const pairs = reconcileCandidates(entries, accountDirectory.account, localToday()).certain;
+    const before = reconcileAfterImport.current;
+    if (!before || !home) return;
+    reconcileAfterImport.current = null;
+    const pairs = reconcileCandidates(entries, accountDirectory.account, localToday()).certain.filter(
+      (pair) => !before.has(pair.imported.id) && pair.manual.amount === pair.imported.amount,
+    );
     if (!pairs.length) return;
     void (async () => {
       let done = 0;
@@ -201,7 +215,15 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
             done,
             'saisie manuelle confirmée par le relevé',
             'saisies manuelles confirmées par le relevé',
-          ),
+          ) +
+            ' : ' +
+            pairs
+              .slice(0, Math.min(done, 5))
+              .map(
+                (pair) => `« ${displayText(pair.manual.label)} » → « ${displayText(pair.imported.label)} »`,
+              )
+              .join(', ') +
+            (done > 5 ? '…' : ''),
         );
         await load(home.id);
       }
@@ -311,9 +333,16 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
   setUiLanguage(language);
   setAppCurrency(home?.currency);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    // « Système » suit l'appareil, même s'il change pendant la visite : la feuille de style ne connaît que clair et sombre.
+    const device = window.matchMedia('(prefers-color-scheme: dark)'),
+      paint = () =>
+        (document.documentElement.dataset.theme =
+          theme === 'dark' || (theme === 'system' && device.matches) ? 'dark' : 'light');
+    paint();
+    device.addEventListener('change', paint);
     document.documentElement.lang = language;
     document.documentElement.dir = 'ltr';
+    return () => device.removeEventListener('change', paint);
   }, [theme, language]);
   useEffect(() => {
     translateScreen(language);
@@ -378,7 +407,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
         if (
           !window.confirm(
             displayText(
-              'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager ».',
+              'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager mon foyer ».',
             ),
           )
         )
@@ -392,7 +421,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
         await load(accepted.household_id);
         setNotice(`Vous avez rejoint « ${accepted.household_name} ».`);
       } catch (e) {
-        setError((e as Error).message || 'Invitation impossible à accepter.');
+        setError(errorMessage(e, 'Invitation impossible à accepter.'));
       } finally {
         const url = new URL(window.location.href);
         url.searchParams.delete('invite');
@@ -424,7 +453,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
       setModal('');
       setNotice('Objectif d’épargne enregistré.');
     } catch (err) {
-      setError((err as Error).message || 'Impossible d’enregistrer cet objectif.');
+      setError(errorMessage(err, 'Impossible d’enregistrer cet objectif.'));
     } finally {
       setSaving(false);
     }
@@ -451,7 +480,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
       setNotice('Profil mis à jour.');
       setModal('');
     } catch (err) {
-      setError((err as Error).message || 'Impossible de modifier le profil.');
+      setError(errorMessage(err, 'Impossible de modifier le profil.'));
     } finally {
       setProfileBusy(false);
     }
@@ -487,7 +516,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
       setModal('');
     } catch (caught) {
       if (!home) await load();
-      setError((caught as Error).message || 'Une erreur est survenue');
+      setError(errorMessage(caught, 'Une erreur est survenue'));
     } finally {
       householdSaveLock.current = false;
       setSaving(false);
@@ -609,7 +638,21 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
             )}
             {error && (
               <div className="error" role="alert">
-                {displayText(error)}
+                {displayText(error)}{' '}
+                {home && (
+                  <button type="button" className="textbtn" onClick={() => void load(home.id)}>
+                    Actualiser
+                  </button>
+                )}
+              </div>
+            )}
+            {home && accountDirectory.failed && (
+              <div className="error" role="alert">
+                Vos comptes n’ont pas pu être lus : le choix du membre et les filtres par banque manquent pour
+                le moment.{' '}
+                <button type="button" className="textbtn" onClick={() => void load(home.id)}>
+                  Réessayer
+                </button>
               </div>
             )}
             {notice && (
@@ -620,7 +663,14 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 </button>
               </div>
             )}
-            {tab === 'Prêts et créances' && home ? (
+            {!home ? (
+              <HouseholdGate
+                loading={loading}
+                failed={Boolean(error)}
+                onRetry={() => void load()}
+                onCreate={() => setModal('setup')}
+              />
+            ) : tab === 'Prêts et créances' ? (
               <LoansPage
                 householdId={home.id}
                 loans={loans}
@@ -631,43 +681,31 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 onEdit={entryForm.edit}
               />
             ) : tab === 'Banque' ? (
-              home ? (
-                <HouseholdBankingPage
-                  multiCurrency={multiCurrency}
-                  onEditEntry={entryForm.edit}
-                  onLearn={corrections.remember}
-                  householdId={home.id}
-                  userId={userId}
-                  categories={home.categories}
-                  subcategories={subcategories}
-                  people={home.people}
-                  entries={entries}
-                  refreshVersion={refreshVersion}
-                  onImported={() => {
-                    reconcileAfterImport.current = true;
-                    return load(home.id);
-                  }}
-                />
-              ) : (
-                <div className="card taxonomy-empty">
-                  Créez d’abord votre foyer pour relier une banque ou importer un relevé.
-                </div>
-              )
+              <HouseholdBankingPage
+                multiCurrency={multiCurrency}
+                onEditEntry={entryForm.edit}
+                onLearn={corrections.remember}
+                householdId={home.id}
+                userId={userId}
+                categories={home.categories}
+                subcategories={subcategories}
+                people={home.people}
+                entries={entries}
+                refreshVersion={refreshVersion}
+                onImported={() => {
+                  reconcileAfterImport.current = new Set(entries.map((entry) => entry.id));
+                  return load(home.id);
+                }}
+              />
             ) : tab === 'Échéances' ? (
-              home ? (
-                <HouseholdObligationsPage
-                  entries={entries}
-                  householdId={home.id}
-                  categories={home.categories.filter((c) => c.kind === 'expense' && c.active)}
-                  month={month}
-                  setMonth={setMonth}
-                  refreshVersion={refreshVersion}
-                />
-              ) : (
-                <div className="card taxonomy-empty">
-                  Créez d’abord votre foyer pour planifier ses échéances.
-                </div>
-              )
+              <HouseholdObligationsPage
+                entries={entries}
+                householdId={home.id}
+                categories={home.categories.filter((c) => c.kind === 'expense' && c.active)}
+                month={month}
+                setMonth={setMonth}
+                refreshVersion={refreshVersion}
+              />
             ) : tab === 'Mon mois' ? (
               <MonthPage
                 householdId={home?.id || ''}
@@ -687,48 +725,30 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 onEdit={entryForm.edit}
               />
             ) : tab === 'Prévisions' ? (
-              home ? (
-                <ForecastPage
-                  householdId={home.id}
-                  entries={entries}
-                  categories={home.categories}
-                  people={activePeople}
-                  holders={holders}
-                  person={person}
-                  setPerson={choosePerson}
-                  accountOf={accountDirectory.account}
-                  refreshVersion={refreshVersion}
-                />
-              ) : (
-                <div className="card taxonomy-empty">Créez un foyer pour définir des plafonds.</div>
-              )
+              <ForecastPage
+                householdId={home.id}
+                entries={entries}
+                categories={home.categories}
+                people={activePeople}
+                holders={holders}
+                person={person}
+                setPerson={choosePerson}
+                accountOf={accountDirectory.account}
+                refreshVersion={refreshVersion}
+              />
             ) : tab === 'Budget annuel' ? (
-              home ? (
-                <AnnualBudgetPage
-                  householdId={home.id}
-                  entries={entries}
-                  categories={home.categories}
-                  subcategories={subcategories}
-                  refreshVersion={refreshVersion}
-                  onChanged={() => load(home.id)}
-                />
-              ) : (
-                <div className="card taxonomy-empty">Créez un foyer pour définir des plafonds.</div>
-              )
+              <AnnualBudgetPage
+                householdId={home.id}
+                entries={entries}
+                categories={home.categories}
+                subcategories={subcategories}
+                refreshVersion={refreshVersion}
+                onChanged={() => load(home.id)}
+              />
             ) : tab === 'Projet long terme' ? (
-              home ? (
-                <ProjectionPage householdId={home.id} refreshVersion={refreshVersion} />
-              ) : (
-                <div className="card taxonomy-empty">Créez un foyer pour définir des plafonds.</div>
-              )
+              <ProjectionPage householdId={home.id} refreshVersion={refreshVersion} />
             ) : tab === 'Objectifs' ? (
-              home ? (
-                <HouseholdGoalsPage householdId={home.id} refreshVersion={refreshVersion} />
-              ) : (
-                <div className="card taxonomy-empty">
-                  Créez d’abord votre foyer pour définir ses objectifs.
-                </div>
-              )
+              <HouseholdGoalsPage householdId={home.id} refreshVersion={refreshVersion} />
             ) : tab === 'Bilan' ? (
               <MonthlyReportPage
                 viewSwitch={viewSwitch}
@@ -739,59 +759,43 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 setMonth={setMonth}
               />
             ) : tab === 'Documents' ? (
-              home ? (
-                <HouseholdDocumentsPage
+              <HouseholdDocumentsPage householdId={home.id} userId={userId} refreshVersion={refreshVersion} />
+            ) : tab === 'Catégories' ? (
+              <>
+                <CategoryManager
+                  householdId={home.id}
+                  categories={home.categories}
+                  subcategories={subcategories}
+                  entries={entries}
+                  onRefresh={async () => {
+                    if (!(await load()))
+                      throw new Error(
+                        'Modification enregistrée, mais actualisation impossible. Réessayez de charger les données.',
+                      );
+                  }}
+                />
+                <AiCategorizationPanel
                   householdId={home.id}
                   userId={userId}
-                  refreshVersion={refreshVersion}
+                  categories={home.categories}
+                  subcategories={subcategories}
+                  entries={entries}
+                  onChanged={async () => {
+                    await load();
+                  }}
                 />
-              ) : (
-                <div className="card taxonomy-empty">
-                  Créez d’abord votre foyer pour partager ses documents.
-                </div>
-              )
-            ) : tab === 'Catégories' ? (
-              home ? (
-                <>
-                  <CategoryManager
-                    householdId={home.id}
-                    categories={home.categories}
-                    subcategories={subcategories}
-                    entries={entries}
-                    onRefresh={async () => {
-                      if (!(await load()))
-                        throw new Error(
-                          'Modification enregistrée, mais actualisation impossible. Réessayez de charger les données.',
-                        );
-                    }}
-                  />
-                  <AiCategorizationPanel
-                    householdId={home.id}
-                    userId={userId}
-                    categories={home.categories}
-                    subcategories={subcategories}
-                    entries={entries}
-                    onChanged={async () => {
-                      await load();
-                    }}
-                  />
-                  <ClassificationReferenceManager
-                    householdId={home.id}
-                    userId={user.id}
-                    categories={home.categories}
-                    subcategories={subcategories}
-                    entries={entries}
-                    open
-                    onChanged={async () => {
-                      await load();
-                    }}
-                  />
-                </>
-              ) : (
-                <div className="card taxonomy-empty">
-                  Créez d’abord votre foyer pour gérer vos catégories.
-                </div>
-              )
+                <ClassificationReferenceManager
+                  householdId={home.id}
+                  userId={user.id}
+                  categories={home.categories}
+                  subcategories={subcategories}
+                  entries={entries}
+                  open
+                  onChanged={async () => {
+                    await load();
+                  }}
+                />
+              </>
             ) : tab === 'Vue d’ensemble' ? (
               <>
                 <CompactOverview
@@ -823,6 +827,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                   month={month}
                   setMonth={setMonth}
                   budgetCents={person ? null : effectiveOverallBudget}
+                  budgetScope={overall.source === 'envelopes' ? 'capped' : 'all'}
                   budgetLabel={overall.source === 'envelopes' ? 'Somme des enveloppes' : 'Plafond global'}
                   today={now()}
                   loading={loading}
@@ -841,7 +846,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                   />
                 )}
               </>
-            ) : (tab === 'Entrées d’argent' || tab === 'Sorties d’argent') && home ? (
+            ) : tab === 'Entrées d’argent' || tab === 'Sorties d’argent' ? (
               <OperationsPage
                 key={home.id + tab}
                 householdId={home.id}
@@ -895,7 +900,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
             ) : null}
           </Suspense>
         </div>
-        {home && (
+        {home && !modal && (
           <button
             type="button"
             className="quick-add-fab"
@@ -921,121 +926,110 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
         )}
       </main>
       {modal && (
-        <div
-          className="overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && home) setModal('');
-          }}
+        <ModalShell
+          key={modal}
+          label={modalLabels[modal] || 'Opération'}
+          locked={!home}
+          error={error}
+          onClose={() => setModal('')}
         >
-          <div className="dialog">
-            {error && (
-              <div className="error" role="alert">
-                {displayText(error)}
-              </div>
-            )}
-            <button className="dialogclose" aria-label="Fermer" onClick={() => setModal('')}>
-              <X />
-            </button>
-            {modal === 'savings' ? (
-              <SavingsDialog
-                saveSavings={saveSavings}
-                savingsRate={savingsRate}
-                setSavingsRate={setSavingsRate}
-                saving={saving}
-              />
-            ) : modal === 'profile' ? (
-              <ProfileDialog
-                saveProfile={saveProfile}
-                profileFirst={profileFirst}
-                setProfileFirst={setProfileFirst}
-                profileLast={profileLast}
-                setProfileLast={setProfileLast}
-                profileBirth={profileBirth}
-                setProfileBirth={setProfileBirth}
-                profileBusy={profileBusy}
-                email={user.email || ''}
-                today={now()}
-              />
-            ) : modal === 'sharing' && home ? (
-              <HouseholdSharingDialog
-                householdId={home.id}
-                householdName={home.name}
-                role={home.role}
-                onLeft={async () => {
-                  setModal('');
-                  await load();
-                }}
-              />
-            ) : modal === 'setup' && home?.role === 'member' && !createNewHousehold ? (
-              <div>
-                <span className="overline">Paramètres du foyer</span>
-                <h2>Accès propriétaire requis</h2>
-                <p>Seul le propriétaire peut modifier les paramètres du foyer.</p>
-              </div>
-            ) : modal === 'join' ? (
-              <HouseholdJoinDialog
-                onJoined={async (householdId, householdName) => {
-                  await load(householdId);
-                  setModal('');
-                  setNotice(`Vous avez rejoint « ${householdName} ».`);
-                }}
-              />
-            ) : modal === 'security' ? (
-              <Suspense fallback={<p role="status">Chargement…</p>}>
-                <SecurityPanel email={user.email || ''} />
-              </Suspense>
-            ) : modal === 'settings' ? (
-              <SettingsDialog
-                initialTheme={theme}
-                initialLanguage={language}
-                initialMultiCurrency={multiCurrency}
-                household={
-                  home ? { id: home.id, currency: home.currency, owner: home.role === 'owner' } : null
-                }
-                onApply={(nextTheme, nextLanguage, nextMulti, currencyChanged) => {
-                  setTheme(nextTheme);
-                  setLanguage(nextLanguage);
-                  setMultiCurrency(nextMulti);
-                  setModal('');
-                  setNotice('Préférences enregistrées.');
-                  if (currencyChanged) void load(home?.id);
-                }}
-              />
-            ) : modal === 'setup' ? (
-              <HouseholdSetupDialog
-                setupIncome={setupIncome}
-                setSetupIncome={setSetupIncome}
-                setupExpense={setupExpense}
-                setSetupExpense={setSetupExpense}
-                startingAccounts={startingAccounts}
-                setStartingAccounts={setStartingAccounts}
-                isCreating={!home || createNewHousehold}
-                saving={saving}
-                name={name}
-                setName={setName}
-                incomeTypes={inc}
-                setIncomeTypes={setInc}
-                expenseTypes={exp}
-                setExpenseTypes={setExp}
-                custom={custom}
-                setCustom={setCustom}
-                customKind={customKind}
-                setCustomKind={setCustomKind}
-                people={peopleDraft}
-                setPeople={setPeopleDraft}
-                onSubmit={saveHome}
-                onJoin={() => setModal('join')}
-              />
-            ) : (
-              <EntryDialog
-                {...entryForm.dialogProps}
-                accounts={accountSnapshots}
-                loans={loans}
-                people={home?.people || []}
-              />
-            )}
-          </div>
-        </div>
+          {modal === 'savings' ? (
+            <SavingsDialog
+              saveSavings={saveSavings}
+              savingsRate={savingsRate}
+              setSavingsRate={setSavingsRate}
+              saving={saving}
+            />
+          ) : modal === 'profile' ? (
+            <ProfileDialog
+              saveProfile={saveProfile}
+              profileFirst={profileFirst}
+              setProfileFirst={setProfileFirst}
+              profileLast={profileLast}
+              setProfileLast={setProfileLast}
+              profileBirth={profileBirth}
+              setProfileBirth={setProfileBirth}
+              profileBusy={profileBusy}
+              email={user.email || ''}
+              today={now()}
+            />
+          ) : modal === 'sharing' && home ? (
+            <HouseholdSharingDialog
+              householdId={home.id}
+              householdName={home.name}
+              role={home.role}
+              onLeft={async () => {
+                setModal('');
+                await load();
+              }}
+            />
+          ) : modal === 'setup' && home?.role === 'member' && !createNewHousehold ? (
+            <div>
+              <span className="overline">Paramètres du foyer</span>
+              <h2>Accès propriétaire requis</h2>
+              <p>Seul le propriétaire peut modifier les paramètres du foyer.</p>
+            </div>
+          ) : modal === 'join' ? (
+            <HouseholdJoinDialog
+              onJoined={async (householdId, householdName) => {
+                await load(householdId);
+                setModal('');
+                setNotice(`Vous avez rejoint « ${householdName} ».`);
+              }}
+            />
+          ) : modal === 'security' ? (
+            <Suspense fallback={<p role="status">Chargement…</p>}>
+              <SecurityPanel email={user.email || ''} />
+            </Suspense>
+          ) : modal === 'settings' ? (
+            <SettingsDialog
+              initialTheme={theme}
+              initialLanguage={language}
+              initialMultiCurrency={multiCurrency}
+              household={home ? { id: home.id, currency: home.currency, owner: home.role === 'owner' } : null}
+              onApply={(nextTheme, nextLanguage, nextMulti, currencyChanged) => {
+                setTheme(nextTheme);
+                setLanguage(nextLanguage);
+                setMultiCurrency(nextMulti);
+                setModal('');
+                setNotice('Préférences enregistrées.');
+                if (currencyChanged) void load(home?.id);
+              }}
+            />
+          ) : modal === 'setup' ? (
+            <HouseholdSetupDialog
+              setupIncome={setupIncome}
+              setSetupIncome={setSetupIncome}
+              setupExpense={setupExpense}
+              setSetupExpense={setSetupExpense}
+              startingAccounts={startingAccounts}
+              setStartingAccounts={setStartingAccounts}
+              isCreating={!home || createNewHousehold}
+              saving={saving}
+              name={name}
+              setName={setName}
+              incomeTypes={inc}
+              setIncomeTypes={setInc}
+              expenseTypes={exp}
+              setExpenseTypes={setExp}
+              custom={custom}
+              setCustom={setCustom}
+              customKind={customKind}
+              setCustomKind={setCustomKind}
+              people={peopleDraft}
+              setPeople={setPeopleDraft}
+              onSubmit={saveHome}
+              onJoin={() => setModal('join')}
+            />
+          ) : (
+            <EntryDialog
+              {...entryForm.dialogProps}
+              accounts={accountSnapshots}
+              loans={loans}
+              people={home?.people || []}
+            />
+          )}
+        </ModalShell>
       )}
     </div>
   );

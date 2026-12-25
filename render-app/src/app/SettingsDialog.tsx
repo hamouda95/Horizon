@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errors';
 import { displayText } from '../lib/text';
 import { useState } from 'react';
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
@@ -53,7 +54,7 @@ export default function SettingsDialog({
       throw Error(
         /set_household_currency|schema cache|function/i.test(rpcError.message)
           ? 'Le changement de devise sera disponible après la prochaine mise à jour du serveur.'
-          : rpcError.message,
+          : errorMessage(rpcError),
       );
   }
   async function save(event: React.FormEvent) {
@@ -73,7 +74,7 @@ export default function SettingsDialog({
       }
       onApply(theme, language, multiCurrency, currencyChanged);
     } catch (caught) {
-      setError((caught as Error).message || 'Impossible d’enregistrer vos préférences.');
+      setError(errorMessage(caught, 'Impossible d’enregistrer vos préférences.'));
     } finally {
       setBusy(false);
     }
@@ -118,8 +119,8 @@ export default function SettingsDialog({
         </select>
       </label>
       <p className="field-help">
-        La langue s’applique à l’interface, aux formats de date et de nombre et au sens de lecture. Vos
-        libellés d’opérations restent tels quels.
+        La langue s’applique à l’interface et aux formats de date et de nombre. Vos libellés d’opérations
+        restent tels quels.
       </p>
       <fieldset className="settings-fieldset">
         <legend>Devise</legend>

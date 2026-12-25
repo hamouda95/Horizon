@@ -47,6 +47,7 @@ export default function QuickAdd({ categories, suggest, onSave, onMore, onClose 
     const ok = await onSave({ kind, label: label.trim(), amountCents: cents, date, category });
     setBusy(false);
     if (ok) onClose();
+    else setError('L’opération n’a pas été enregistrée. Vérifiez votre connexion, puis réessayez.');
   }
   return (
     <ModuleDrawer title="Ajout rapide" onClose={onClose}>
