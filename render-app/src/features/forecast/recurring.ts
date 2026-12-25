@@ -218,8 +218,16 @@ export function detectRecurring<T extends HistoryEntry>(
   };
   for (const [key, all] of groups) {
     if (key.includes('|?')) {
-      for (const rows of amountGroups(all, 0.9))
-        examine(key, rows, { spread: 1.12, dayGap: 7, dayShare: 0.7, least: 3, sure: 5 });
+      // Nobody is named: money received may be a wage; for spending (« PayPal »), only an unchanged amount counts.
+      const received = all[0].kind === 'income';
+      for (const rows of amountGroups(all, received ? 0.9 : 0.98))
+        examine(key, rows, {
+          spread: received ? 1.12 : 1.03,
+          dayGap: received ? 7 : 3,
+          dayShare: received ? 0.7 : 0.9,
+          least: 3,
+          sure: 5,
+        });
       continue;
     }
     for (const part of splitAccounts(all, (e) => accountId(e) || '')) {
