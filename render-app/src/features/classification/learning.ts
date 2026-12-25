@@ -50,10 +50,18 @@ const ruleFor = (e: Classified, key: string, amountCents: number | null): Mercha
       : null,
 });
 
+/** Le foyer a déjà décidé ce classement : une de ses règles dit la même chose. */
+const confirmed = (e: Classified, rules: MerchantKnowledgeRule[]) => {
+  const rule = matchMerchantRule(e.label, e.kind, rules, e.amount);
+  return Boolean(rule && rule.category_id === e.categoryId && (rule.flow_type || e.flowType) === e.flowType);
+};
+
 /**
  * Règles à retenir d'opérations que le foyer vient de corriger (dans leur état corrigé).
  * Une règle vaut pour tout le payeur, sauf si l'historique confirme un autre classement pour des montants
  * différents : elle est alors limitée au montant corrigé. La dernière correction l'emporte toujours.
+ * Un classement automatique que personne n'a confirmé ne limite rien, sauf pour l'argent reçu ou une autre nature :
+ * un employeur verse un salaire et rembourse des frais, un commerçant ne vend qu'une sorte de chose.
  */
 export function rulesFromCorrections(
   corrected: Classified[],
@@ -79,7 +87,8 @@ export function rulesFromCorrections(
         !correctedIds.has(h.id) &&
         h.kind === kind &&
         h.flowType !== 'review' &&
-        transactionMerchantKey(h.label) === key,
+        transactionMerchantKey(h.label) === key &&
+        (kind === 'income' || h.flowType !== recent[0].flowType || confirmed(h, rules)),
     );
     const unanimous = new Set(group.map(decision)).size === 1,
       contradicted = settled.some(
@@ -105,7 +114,10 @@ export function rulesFromCorrections(
       learned.push(ruleFor(e, key, known?.amount_cents || e.amount));
     }
   }
-  return learned;
+  // Une règle qui ne reconnaîtrait pas l'opération corrigée ne servirait à rien : ne pas annoncer qu'elle est retenue.
+  return learned.filter((rule) =>
+    corrected.some((e) => e.kind === rule.kind && matchMerchantRule(e.label, e.kind, [rule], e.amount)),
+  );
 }
 
 /**

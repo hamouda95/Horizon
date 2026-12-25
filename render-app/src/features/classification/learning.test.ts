@@ -75,8 +75,11 @@ it('respecte la portée choisie par l’utilisateur', () => {
   const e = op('CLUB FICTIF', 4000, { categoryId: 'sport' });
   expect(rulesFromCorrections([e], [], [], 'amount')[0].amount_cents).toBe(4000);
   const other = op('CLUB FICTIF', 90000, { categoryId: 'voyage' });
-  expect(rulesFromCorrections([e], [], [other])[0].amount_cents).toBe(4000);
-  expect(rulesFromCorrections([e], [], [other], 'payee')[0].amount_cents).toBeNull();
+  // Un classement que le foyer a confirmé limite la nouvelle règle ; un classement automatique, non.
+  const settled = rulesFromCorrections([other], [], [], 'amount');
+  expect(rulesFromCorrections([e], settled, [other])[0].amount_cents).toBe(4000);
+  expect(rulesFromCorrections([e], settled, [other], 'payee')[0].amount_cents).toBeNull();
+  expect(rulesFromCorrections([e], [], [other])[0].amount_cents).toBeNull();
 });
 
 it('met à jour la règle d’un montant proche au lieu d’en créer une deuxième', () => {
@@ -145,4 +148,19 @@ it('retire l’ancienne règle qui referait l’erreur corrigée', () => {
   const next = [...known.filter((r) => !outdated.includes(r)), ...learned];
   expect(matchMerchantRule(fixed.label, 'expense', next, fixed.amount)?.category_id).toBe('courses');
   expect(outdatedRules([op('CLUB SANS LEÇON', 500)], learned, known)).toEqual([]);
+});
+
+it('retient un nom qui ne vaut que pour ce commerçant', () => {
+  const learn = (label: string) =>
+    rulesFromCorrections([op(label, 2000, { categoryId: 'resto' })], [], [])[0]?.merchant_key;
+  expect(learn('VIR SEPA M ET MME DUPONT')).toBe('dupont');
+  expect(learn('PAIEMENT PAR CARTE X1234 LE PETIT BISTROT')).toBe('petit bistrot');
+  expect(learn('FACTURE CARTE LE PAIN DORE')).toBe('pain dore');
+  expect(learn('REMBOURSEMENT NOVEMBRE PAUL')).toBe('paul');
+  expect(learn('PAYPAL EUROPE SARL SPOTIFY')).toBe('spotify');
+  expect(['CB KFC', 'CB H&M', 'CB BP', 'CB FREE'].map(learn)).toEqual(['kfc', 'h m', 'bp', 'free']);
+  expect(learn('PAYPAL (EUROPE) S.A R.L. ET CIE')).toBeUndefined();
+  const free = rulesFromCorrections([op('CB FREE', 2000, { categoryId: 'tel' })], [], []);
+  expect(matchMerchantRule('CB DUTY FREE PARIS', 'expense', free, 2000)).toBeNull();
+  expect(matchMerchantRule('PRLV SEPA FREE MOBILE', 'expense', free, 2000)).not.toBeNull();
 });

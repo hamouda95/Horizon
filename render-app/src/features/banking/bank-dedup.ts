@@ -1,5 +1,13 @@
 // Reconnaît une opération déjà importée, même si la banque l'exporte autrement ou avec un jour de décalage.
 
+import { readableBankLabel } from '../classification/bank-label';
+import {
+  hasNoCounterparty,
+  isGenericMerchantKey,
+  normalizeMerchant,
+} from '../classification/merchant-knowledge';
+import type { StatementTransaction } from './bank-import';
+
 export function canonicalFingerprint(value: string) {
   const result = value.replace(/\|id:.*$/, '|occurrence:1');
   return result.startsWith('row:') && !/\|occurrence:[0-9]+$/.test(result)
@@ -92,4 +100,139 @@ export function shiftedDuplicatePairs<T extends Booked>(transactions: T[]): Arra
     }
   }
   return pairs;
+}
+
+/** Opération déjà enregistrée sur le compte, telle que la page des comptes la charge. */
+export type KnownTransaction = {
+  id: string;
+  external_id: string | null;
+  transaction_date: string;
+  amount_cents: number;
+  currency: string;
+  label: string;
+  fingerprint: string;
+  occurrence_index?: number | null;
+  source_metadata?: unknown;
+};
+const metadata = (known: KnownTransaction, key: string) => {
+  const value = (known.source_metadata as Record<string, unknown> | null | undefined)?.[key];
+  return typeof value === 'string' ? value : '';
+};
+const decode = (value: string) => value.replace(/&amp;/g, '&');
+/** Mots qui nomment le payeur ou le commerçant dans un libellé et son détail. */
+const nameWords = (label: string, detail: string) =>
+  normalizeMerchant(decode(`${label} ${detail}`))
+    .split(' ')
+    .filter((word) => word.length > 1 && !isGenericMerchantKey(word));
+/** Deux exports d'une même opération : tous les mots de l'un se retrouvent dans l'autre, même coupés. */
+function sameWording(a: string[], b: string[]) {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return (
+    short.length > 0 &&
+    short.every((word) =>
+      long.some(
+        (other) =>
+          other === word ||
+          (Math.min(word.length, other.length) >= 4 && (other.startsWith(word) || word.startsWith(other))),
+      ),
+    )
+  );
+}
+const baseOf = (fingerprint: string) => canonicalFingerprint(fingerprint).replace(/\|occurrence:\d+$/, '');
+
+/**
+ * Donne à chaque ligne du relevé l'identité de l'opération déjà enregistrée qu'elle répète, une seule fois chacune :
+ * 1. même identifiant de la banque ; 2. même libellé (et même détail quand le libellé ne nomme personne) ;
+ * 3. même jour, même montant et mêmes noms, venus d'un autre format de fichier.
+ * Une ligne vraiment nouvelle reçoit un numéro libre : un second paiement identique le même jour n'est jamais perdu.
+ */
+export function alignWithKnown(
+  rows: StatementTransaction[],
+  known: KnownTransaction[],
+  format: string | undefined,
+): StatementTransaction[] {
+  if (!known.length) return rows;
+  const used = new Set<string>(),
+    matched = new Map<StatementTransaction, KnownTransaction>(),
+    byReference = new Map<string, KnownTransaction>(),
+    byBase = new Map<string, KnownTransaction[]>(),
+    byAmount = new Map<string, KnownTransaction[]>();
+  const push = (map: Map<string, KnownTransaction[]>, key: string, value: KnownTransaction) => {
+    const list = map.get(key);
+    if (list) list.push(value);
+    else map.set(key, [value]);
+  };
+  for (const k of known) {
+    if (k.external_id) byReference.set(k.external_id, k);
+    push(byBase, baseOf(k.fingerprint), k);
+    push(byAmount, `${k.transaction_date}|${k.amount_cents}|${k.currency}`, k);
+  }
+  const take = (row: StatementTransaction, k: KnownTransaction | undefined) => {
+    if (!k || used.has(k.id)) return;
+    used.add(k.id);
+    matched.set(row, k);
+  };
+  const usable = rows.filter((row) => !row.error);
+  for (const row of usable) {
+    const k = row.externalId ? byReference.get(row.externalId) : undefined;
+    if (k && k.amount_cents === row.amountCents) take(row, k);
+  }
+  const readable = (label: string, detail: string) => decode(readableBankLabel(label, detail));
+  for (const exact of [true, false])
+    for (const row of usable) {
+      if (matched.has(row)) continue;
+      const detail = row.suggestedLabel || '',
+        free = (byBase.get(baseOf(row.fingerprint)) || []).filter((k) => !used.has(k.id));
+      take(
+        row,
+        free.find((k) => {
+          const other = metadata(k, 'suggested_label');
+          if (readable(row.label, detail) === readable(k.label, other)) return true;
+          // Two anonymous payments with different payees are two operations, whatever their common wording.
+          return !exact && (!detail || !other || !hasNoCounterparty(row.label));
+        }),
+      );
+    }
+  for (const row of usable) {
+    if (matched.has(row)) continue;
+    const words = nameWords(row.label, row.suggestedLabel || '');
+    take(
+      row,
+      (byAmount.get(`${row.transactionDate}|${row.amountCents}|${row.currency}`) || []).find((k) => {
+        const other = metadata(k, 'format');
+        return (
+          !used.has(k.id) &&
+          other !== '' &&
+          other !== 'unknown' &&
+          other !== format &&
+          sameWording(words, nameWords(k.label, metadata(k, 'suggested_label')))
+        );
+      }),
+    );
+  }
+  const numbers = new Map<string, number>();
+  for (const [base, list] of byBase)
+    numbers.set(
+      base,
+      Math.max(
+        ...list.map(
+          (k) => k.occurrence_index || Number(k.fingerprint.match(/\|occurrence:(\d+)$/)?.[1] || 1),
+        ),
+      ),
+    );
+  return rows.map((row) => {
+    if (row.error) return row;
+    const k = matched.get(row);
+    if (k)
+      return {
+        ...row,
+        label: k.label,
+        fingerprint: `${baseOf(k.fingerprint)}|occurrence:${k.occurrence_index || Number(k.fingerprint.match(/\|occurrence:(\d+)$/)?.[1] || 1)}`,
+      };
+    const base = baseOf(row.fingerprint);
+    if (!numbers.has(base)) return row;
+    const next = numbers.get(base)! + 1;
+    numbers.set(base, next);
+    return { ...row, fingerprint: `${base}|occurrence:${next}` };
+  });
 }

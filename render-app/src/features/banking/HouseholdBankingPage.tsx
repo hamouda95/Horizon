@@ -41,6 +41,7 @@ import {
   overlappingAccount,
   repeatedUserOperations,
   userFingerprints,
+  alignWithKnown,
 } from './bank-dedup';
 import type { CsvMapping, StatementPreview, StatementTransaction } from './bank-import';
 import { parseTabularTransactions, reconcileStatementBalances } from './bank-import';
@@ -258,17 +259,27 @@ export default function HouseholdBankingPage({
     selectedBalanceAccount?.balance_as_of,
     selectedBalanceAccount?.effective_balance_cents,
   ]);
-  const parsed = useMemo(() => {
+  const readRows = useMemo(() => {
     if (!preview) return [];
     return (preview.format === 'csv' || preview.format === 'xlsx') && mapping
       ? parseTabularTransactions(
           preview.records,
           mapping,
           selectedAccount?.currency || appCurrency(),
-          preview.format === 'csv' || preview.hasHeaders ? 2 : 1,
+          preview.firstRowNumber,
         )
       : preview.transactions;
   }, [preview, mapping, selectedAccount?.currency]);
+  // Rows this account already holds take their stored identity, even when another export words them differently.
+  const parsed = useMemo(
+    () =>
+      alignWithKnown(
+        readRows,
+        transactions.filter((transaction) => transaction.bank_account_id === accountId),
+        preview?.format,
+      ),
+    [readRows, transactions, accountId, preview?.format],
+  );
   const linkedTransactionIds = useMemo(
     () => new Set(entries.flatMap((entry) => (entry.bankTransactionId ? [entry.bankTransactionId] : []))),
     [entries],
@@ -458,7 +469,7 @@ export default function HouseholdBankingPage({
             preview.records,
             next,
             selectedAccount?.currency || appCurrency(),
-            preview.format === 'csv' || preview.hasHeaders ? 2 : 1,
+            preview.firstRowNumber,
           )
         : preview.transactions;
     const defaults: Record<number, string> = {},
@@ -908,7 +919,7 @@ export default function HouseholdBankingPage({
             suggested_label: row.suggestedLabel || null,
             category_hint: row.categoryHint || null,
             parent_category_hint: row.parentCategoryHint || null,
-            reference: row.externalId || null,
+            reference: row.externalId || row.reference || null,
             row_number: row.rowNumber,
             balance_cents: row.balanceCents ?? null,
           },
@@ -948,8 +959,8 @@ export default function HouseholdBankingPage({
       const learnedRules = rulesFromCorrections(corrected, merchantRules, entries);
       if (learnedRules.length) {
         try {
-          await deleteRules(householdId, outdatedRules(corrected, learnedRules, merchantRules));
           await saveRules(householdId, userId, learnedRules);
+          await deleteRules(householdId, outdatedRules(corrected, learnedRules, merchantRules));
           learnedCount = learnedRules.length;
         } catch {
           learningError = true;
