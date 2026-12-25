@@ -365,6 +365,7 @@ export default function ClassificationReferenceManager({
           <div className="selection-toolbar">
             <input
               type="search"
+              className="plain-field"
               aria-label="Rechercher une règle"
               placeholder="Rechercher une règle ou une catégorie"
               value={filter}

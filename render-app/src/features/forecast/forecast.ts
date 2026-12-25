@@ -270,3 +270,21 @@ export const typedTwin = (item: FixedItem, fixed: FixedItem[]) =>
           i.categoryId === item.categoryId &&
           Math.abs(i.amount - item.amount) <= item.amount * 0.1,
       );
+
+/** Expenses that left the statements: `kept` ones still count because the household confirmed them (only it knows whether
+ *  they are over), `gone` ones no longer do. One already ended or removed by hand is not mentioned again. */
+export function splitStopped(
+  stopped: Detection[],
+  found: Detection[],
+  items: ForecastItem[],
+  firstMonth: string,
+) {
+  // Paired among all detections: a live contract keeps its own saved item, whatever its supplier's other one does.
+  const saved = matchSaved(found, items);
+  const counting = (i?: ForecastItem) =>
+    i?.status === 'active' && (!i.end_month || i.end_month.slice(0, 7) >= firstMonth);
+  return {
+    kept: stopped.filter((d) => counting(saved.get(d))),
+    gone: stopped.filter((d) => !saved.has(d)),
+  };
+}

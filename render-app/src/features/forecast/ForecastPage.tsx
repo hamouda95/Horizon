@@ -20,6 +20,7 @@ import {
   fixedItems,
   forecastMonths,
   settledIds,
+  splitStopped,
   typedTwin,
   usualSpending,
   type FixedItem,
@@ -160,6 +161,9 @@ export default function ForecastPage({
       d.lastDate >= shiftMonth(current, -3) &&
       (person ? d.personId === person : !d.betweenMembers),
   );
+  const { kept, gone } = splitStopped(stopped, detected, items, first),
+    names = (rows: typeof stopped) =>
+      rows.map((d) => `${displayText(d.label)} (${exact(d.amount)})`).join(', ');
   const categoryName = (id: string | null) => displayText(categories.find((c) => c.id === id)?.name || '');
   const average = (key: 'income' | 'fixed' | 'result') =>
     months.length ? months.reduce((n, m) => n + m[key], 0) / months.length : 0;
@@ -395,13 +399,23 @@ export default function ForecastPage({
               </div>
             </div>
           )}
-          {stopped.length > 0 && (
+          {kept.length > 0 && (
+            <div className="review-hint" role="note">
+              <div>
+                <b>Toujours comptées, mais absentes de vos relevés</b>
+                <small>
+                  <span>Vous les aviez confirmées : retirez-les, ou indiquez leur dernier mois.</span>{' '}
+                  {names(kept)}
+                </small>
+              </div>
+            </div>
+          )}
+          {gone.length > 0 && (
             <div className="review-hint" role="note">
               <div>
                 <b>Dépenses arrêtées récemment</b>
                 <small>
-                  <span>Elles ne comptent plus dans les prévisions :</span>{' '}
-                  {stopped.map((d) => `${displayText(d.label)} (${exact(d.amount)})`).join(', ')}
+                  <span>Elles ne comptent plus dans les prévisions :</span> {names(gone)}
                 </small>
               </div>
             </div>

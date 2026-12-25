@@ -8,6 +8,7 @@ import {
   forecastMonths,
   matchSaved,
   settledIds,
+  splitStopped,
   typedTwin,
   usualSpending,
 } from './forecast';
@@ -443,4 +444,27 @@ it('garde un salaire variable malgré deux relevés manquants', () => {
       ),
     ),
   ).toHaveLength(1);
+});
+it('dit si une dépense arrêtée compte encore parce que le foyer l’avait confirmée', () => {
+  const old = { key: 'bailleur#a|monthly', amount: 80000, personId: null, ended: true } as Detection,
+    live = { key: 'bailleur#a~2|monthly', amount: 82000, personId: null } as Detection;
+  const saved = (x: Partial<ForecastItem>) =>
+    ({
+      id: 's',
+      match_key: 'bailleur#a|monthly',
+      amount_cents: 80000,
+      status: 'active',
+      end_month: null,
+      person_id: null,
+      ...x,
+    }) as ForecastItem;
+  const split = (...items: ForecastItem[]) => {
+    const { kept, gone } = splitStopped([old], [old, live], items, '2027-01');
+    return [kept.length, gone.length];
+  };
+  expect(split()).toEqual([0, 1]);
+  expect(split(saved({}))).toEqual([1, 0]);
+  expect(split(saved({ end_month: '2026-10-01' }))).toEqual([0, 0]);
+  // La prévision enregistrée du contrat toujours actif ne concerne pas celui qui s'est arrêté.
+  expect(split(saved({ match_key: 'bailleur#a~2|monthly', amount_cents: 82000 }))).toEqual([0, 1]);
 });

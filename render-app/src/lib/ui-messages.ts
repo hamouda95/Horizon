@@ -8585,6 +8585,14 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Same operation as “{0}”? Remove one of the two',
     ar: 'هل هي نفس عملية «{0}»؟ احذف إحداهما',
   },
+  'Toujours comptées, mais absentes de vos relevés': {
+    en: 'Still counted, but no longer on your statements',
+    ar: 'ما زالت محسوبة، لكنها غائبة عن كشوفك',
+  },
+  'Vous les aviez confirmées : retirez-les, ou indiquez leur dernier mois.': {
+    en: 'You had confirmed them: remove them, or set their last month.',
+    ar: 'كنت قد أكدتها: احذفها أو حدد شهرها الأخير.',
+  },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',

@@ -29,7 +29,7 @@ export function useDialog(onClose: () => void, { locked = false } = {}) {
   }, []);
   function leave() {
     // Un enregistrement réussi ne laisse rien à perdre ; un message d'erreur ou un champ refusé, si.
-    const failed = ref.current?.querySelector('.error, [role="alert"], [aria-invalid="true"], input:invalid'),
+    const failed = ref.current?.querySelector('.error, [role="alert"], [aria-invalid="true"]'),
       saved = submitted.current && !failed;
     if (dirty.current && !saved && !confirmText('Fermer sans enregistrer ? Votre saisie sera perdue.'))
       return;
@@ -69,7 +69,11 @@ export function useDialog(onClose: () => void, { locked = false } = {}) {
         submitted.current = true;
       },
       onClick: (e: MouseEvent<HTMLDialogElement>) => {
-        if (e.target instanceof Element && e.target.closest('button.primary')) submitted.current = true;
+        if (e.target instanceof Element && e.target.closest('button.primary')) {
+          // Un champ refusé par le navigateur n'envoie rien ; les autres formulaires de la fenêtre ne comptent pas.
+          const { form } = e.target.closest<HTMLButtonElement>('button.primary')!;
+          if (!form || form.checkValidity()) submitted.current = true;
+        }
       },
     },
   };
