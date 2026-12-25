@@ -2,6 +2,7 @@ import type { HouseholdPerson } from '../../hooks/household-data';
 import type { Tables } from '../../lib/database.types';
 import type { FlowType } from '../../lib/flow';
 import { keywordCategory } from '../classification/bank-classification';
+import { readableBankLabel } from '../classification/bank-label';
 import { referenceMatch } from '../classification/classification-reference';
 import type { HouseholdClassifier } from '../classification/local-classifier';
 import { isMemberTransfer } from '../classification/member-transfer';
@@ -67,10 +68,19 @@ const bankCategoryAliases: Record<string, Record<string, string[]>> = {
     'non categorise': ['autres revenus'],
   },
 };
+/** Libellé de la ligne avec le payeur que la banque range parfois dans le détail. */
+export const rowLabel = (row: Pick<StatementTransaction, 'label' | 'suggestedLabel'>) =>
+  readableBankLabel(row.label, row.suggestedLabel);
+/** Texte où chercher un commerçant : le libellé lisible, sinon le libellé et le nom proposé par la banque. */
+const searchText = (row: StatementTransaction) => {
+  const readable = rowLabel(row);
+  return readable === row.label ? `${row.label} ${row.suggestedLabel || ''}` : readable;
+};
+
 /** Règle du foyer pour une ligne de relevé. */
 export const ruleForRow = (row: StatementTransaction, rules: MerchantKnowledgeRule[]) =>
   matchMerchantRule(
-    `${row.label} ${row.suggestedLabel || ''}`,
+    searchText(row),
     row.amountCents > 0 ? 'income' : 'expense',
     rules,
     Math.abs(row.amountCents),
@@ -91,8 +101,8 @@ export function suggestedStatementFlowType(
   if (confirmed) return confirmed;
   const inferred = inferStatementFlowType(row, accountType);
   if (inferred === 'transfer') return inferred;
-  if (isMemberTransfer(`${row.label} ${row.suggestedLabel || ''}`, people)) return 'transfer';
-  return referenceMatch(`${row.label} ${row.categoryHint || ''}`, kind)?.flowType || inferred;
+  if (isMemberTransfer(searchText(row), people)) return 'transfer';
+  return referenceMatch(`${searchText(row)} ${row.categoryHint || ''}`, kind)?.flowType || inferred;
 }
 
 /**
@@ -107,7 +117,7 @@ export function suggestClassification(
   classifier: HouseholdClassifier,
   merchantRules: MerchantKnowledgeRule[],
 ) {
-  const fullLabel = `${row.label} ${row.suggestedLabel || ''}`;
+  const fullLabel = searchText(row);
   const ambiguousMerchant = Boolean(classifier.isAmbiguous?.(fullLabel, kind));
   const active = categories.filter((category) => category.active && category.kind === kind);
   const parent = normalize(row.parentCategoryHint || '');

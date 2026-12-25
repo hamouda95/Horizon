@@ -23,6 +23,11 @@ begin
    jsonb_build_object('fingerprint','m2','transaction_date','2026-11-30','label','VIR SOCIETE FRAIS','amount_cents',10800,'currency','EUR','category_id',back,'flow_type','refund','income_allocation','next_month'),
    jsonb_build_object('fingerprint','m3','transaction_date','2026-11-30','label','VIR AUTRE','amount_cents',5000,'currency','EUR','category_id',pay,'flow_type','standard')));
   if (select string_agg(income_allocation,',' order by amount_cents) from public.entries where household_id=h)<>'calendar,calendar,next_month' then raise exception 'Wrong allocation after import';end if;
+  -- Un libellé lisible s'affiche sans changer celui de la banque ; réimporter ne crée pas de doublon.
+  for n in 1..2 loop
+   perform public.import_bank_transactions(acc,jsonb_build_array(jsonb_build_object('fingerprint','m4','transaction_date','2026-12-01','label','VIR SEPA RECU','entry_label','VIR SEPA RECU SOCIETE','amount_cents',7000,'currency','EUR','category_id',pay,'flow_type','standard')));
+  end loop;
+  if (select string_agg(e.label||'/'||t.label,',') from public.entries e join public.bank_transactions t on t.id=e.bank_transaction_id where e.household_id=h and e.amount_cents=7000)<>'VIR SEPA RECU SOCIETE/VIR SEPA RECU' then raise exception 'Wrong readable label';end if;
   raise exception 'Fixture rollback' using errcode='ZT001';
  exception when sqlstate 'ZT001' then null;
  end;

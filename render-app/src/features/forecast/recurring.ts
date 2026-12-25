@@ -1,4 +1,4 @@
-import { hasNoCounterparty, normalizeMerchant } from '../classification/merchant-knowledge';
+import { hasNoCounterparty, counterpartyPart, normalizeMerchant } from '../classification/merchant-knowledge';
 import type { Entry } from '../../hooks/household-data';
 
 // Finds in the bank history what comes back every month: same payer or shop, close amount, close day.
@@ -36,7 +36,7 @@ const daysBetween = (a: string, b: string) =>
 /** Same payer or shop from one statement to the next; null when the bank names nobody. Spaces are dropped: a shop may be
  *  written in one word or two. */
 export function payeeKey(entry: Pick<Entry, 'kind' | 'label'>): string | null {
-  const words = normalizeMerchant(entry.label);
+  const words = normalizeMerchant(counterpartyPart(entry.label));
   return !words || hasNoCounterparty(entry.label) ? null : entry.kind + '|' + words.replace(/ /g, '');
 }
 /** Month a payment belongs to: a payment due on the 1st can be booked on the 30th before, or on the 2nd. */

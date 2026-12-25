@@ -56,6 +56,11 @@ const ignored = new Set([
   'comptes',
 ]);
 
+/** Sépare le payeur du motif dans un libellé rendu lisible (voir bank-label.ts). */
+export const labelSeparator = ' · ';
+/** Partie du libellé qui identifie le payeur : le motif change d'un virement à l'autre et ne doit pas servir de règle. */
+export const counterpartyPart = (label: string) => label.split(labelSeparator)[0];
+
 export function normalizeMerchant(value: string): string {
   return value
     .normalize('NFD')
@@ -109,11 +114,11 @@ export function isGenericMerchantKey(key: string): boolean {
 }
 /** True when a bank label names no counterparty: "Facture Carte", "Virement sepa inst Emis", "Prélèvement sepa". */
 export function hasNoCounterparty(label: string): boolean {
-  return isGenericMerchantKey(normalizeMerchant(label));
+  return isGenericMerchantKey(normalizeMerchant(counterpartyPart(label)));
 }
 
 function exactTokenPhrase(label: string, phrase: string): boolean {
-  return ` ${normalizeMerchant(label)} `.includes(` ${phrase} `);
+  return ` ${normalizeMerchant(counterpartyPart(label))} `.includes(` ${phrase} `);
 }
 
 /**
@@ -170,7 +175,7 @@ const monthWords = new Set(
 /** Expression stable qui identifie un payeur ou un commerçant, ou null quand la banque ne nomme personne. */
 export function transactionMerchantKey(label: string): string | null {
   const runs: string[][] = [[]];
-  for (const token of normalizeMerchant(label).split(' ').filter(Boolean)) {
+  for (const token of normalizeMerchant(counterpartyPart(label)).split(' ').filter(Boolean)) {
     if (monthWords.has(token)) runs.push([]);
     else runs[runs.length - 1].push(token);
   }
