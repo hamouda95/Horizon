@@ -29,23 +29,28 @@ export function fixedExpenses<T extends FixedEntry>(
   }
   return result;
 }
-/** Fixed expenses of the previous months that no operation of this month matches yet. */
+/** Fixed expenses of the previous months that no operation of this month matches yet. Each operation answers for one
+ *  expense only: the insurance of one member does not hide the other's. */
 export function stillExpected<T extends FixedEntry>(
   detected: Recurring[],
   fixed: Set<string>,
   monthEntries: T[],
 ): Recurring[] {
-  const inMonth = new Set(monthEntries.map((e) => e.id));
-  return detected.filter(
-    (d) =>
-      d.kind === 'expense' &&
-      d.ids.some((id) => fixed.has(id)) &&
-      !d.ids.some((id) => inMonth.has(id)) &&
-      !monthEntries.some(
-        (e) =>
-          fixed.has(e.id) && payeeKey(e) === payeeKey(d) && payeeKey(d) !== null && close(e.amount, d.amount),
-      ),
-  );
+  const free = new Set(monthEntries.filter((e) => fixed.has(e.id)).map((e) => e.id)),
+    due = detected.filter((d) => d.kind === 'expense' && !d.ended && d.ids.some((id) => fixed.has(id))),
+    waiting = due.filter((d) => {
+      const paid = d.ids.filter((id) => free.has(id));
+      paid.forEach((id) => free.delete(id));
+      return !paid.length && !d.ids.some((id) => monthEntries.some((e) => e.id === id));
+    });
+  return waiting.filter((d) => {
+    const match = monthEntries.find(
+      (e) =>
+        free.has(e.id) && payeeKey(d) !== null && payeeKey(e) === payeeKey(d) && close(e.amount, d.amount),
+    );
+    if (match) free.delete(match.id);
+    return !match;
+  });
 }
 /** Name of the shop or payee without the bank's wording: "CARTE 17/12/26 TELECOM APP 4 CB*1333" reads "TELECOM APP". */
 export function shortLabel(label: string) {

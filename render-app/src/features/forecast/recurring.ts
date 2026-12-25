@@ -1,7 +1,8 @@
 import { hasNoCounterparty, counterpartyPart, normalizeMerchant } from '../classification/merchant-knowledge';
 import type { Entry } from '../../hooks/household-data';
 
-// Finds in the bank history what comes back every month: same payer or shop, close amount, close day.
+// Finds in the bank history what comes back every month. A payee who appears about once a month on a steady day is one
+// item, even when the amount moves (wages with overtime, energy); otherwise its operations are split by close amounts.
 // "sure" was seen in three months or more, five when the bank names nobody; "possible" waits for a confirmation, as do
 // yearly payments and money received that the household has not classified yet.
 type HistoryEntry = Pick<
@@ -20,6 +21,8 @@ export type Recurring = {
   confidence: 'sure' | 'possible';
   cadence: 'monthly' | 'yearly';
   ids: string[];
+  /** Le compte ne la montre plus : elle explique les mois passés, jamais les mois à venir. */
+  ended?: boolean;
 };
 const minimumCents = 300,
   yearlyMinimumCents = 2000,
@@ -50,15 +53,29 @@ const cycles = (rows: HistoryEntry[], day: number) =>
     return monthIndex(r.date) + shift;
   });
 
-/** Rows of close amounts together: each group stays within 10 % of its first (largest) amount. */
-function amountGroups<T extends HistoryEntry>(rows: T[]): T[][] {
+/** Rows of close amounts together: each stays within `ratio` of the largest of its group, or of its neighbour. */
+function amountGroups<T extends HistoryEntry>(rows: T[], ratio: number, chained = false): T[][] {
   const groups: T[][] = [];
   for (const row of [...rows].sort((a, b) => b.amount - a.amount)) {
-    const last = groups[groups.length - 1];
-    if (last && row.amount >= last[0].amount * 0.9) last.push(row);
+    const group = groups[groups.length - 1];
+    if (group && row.amount >= group[chained ? group.length - 1 : 0].amount * ratio) group.push(row);
     else groups.push([row]);
   }
   return groups;
+}
+/** Two members may pay the same insurer, or be paid by the same employer: accounts active in the same months follow
+ *  their own rhythm. A payment that merely moved from one account to another stays one item. */
+function splitAccounts<T extends HistoryEntry>(rows: T[], accountOf: (row: T) => string): T[][] {
+  const parts = new Map<string, T[]>(),
+    months = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const account = accountOf(row),
+      month = row.date.slice(0, 7);
+    parts.set(account, [...(parts.get(account) || []), row]);
+    months.set(month, (months.get(month) || new Set()).add(account));
+  }
+  const shared = [...months.values()].filter((accounts) => accounts.size > 1).length;
+  return shared >= 2 ? [...parts.values()] : [rows];
 }
 /** Same payee before and after a raise: a rhythm of three months or more stops where a new amount, already seen twice,
  *  takes over. Isolated purchases are never chained. */
@@ -110,6 +127,7 @@ export function detectRecurring<T extends HistoryEntry>(
   accountId: (entry: T) => string | undefined,
   memberNames: string[],
   today: string,
+  withEnded = false,
 ): Recurring[] {
   const memberWords = memberNames.map((n) =>
       normalizeMerchant(n)
@@ -146,60 +164,101 @@ export function detectRecurring<T extends HistoryEntry>(
     if (list) list.push(e);
     else groups.set(key, [e]);
   }
-  const found: Recurring[] = [];
-  const examine = (key: string, rows: T[]): void => {
-    if (rows.length < 2) return;
+  const found: (Recurring & { account: string })[] = [];
+  type Limits = { spread: number; dayGap: number; dayShare: number; least: number; sure: number };
+  /** Keeps rows as one monthly item if they come about once a month, at the same time of the month. */
+  const examine = (key: string, rows: T[], limits: Limits): boolean => {
+    if (rows.length < 2) return false;
     const recent = [...rows].sort((a, b) => b.date.localeCompare(a.date)),
-      latest = recent[0];
-    // The latest statement of that account must still show it, give or take a cycle.
-    const fresh = daysBetween(latest.date, lastSeen.get(accountId(latest) || '') || latest.date) <= 40;
-    const days = rows.map((r) => Number(r.date.slice(8, 10))),
-      day = days.reduce(
-        (best, d) =>
-          days.reduce((n, x) => n + dayDistance(x, d), 0) < days.reduce((n, x) => n + dayDistance(x, best), 0)
-            ? d
-            : best,
-        days[0],
-      );
-    const seen = [...new Set(cycles(rows, day))].sort((a, b) => a - b),
-      span = seen[seen.length - 1] - seen[0] + 1,
-      byAccount = new Map<string, T[]>();
-    if (rows.length > seen.length * 1.34) {
-      // Two members paying the same insurer, or paid by the same employer: each account has its own rhythm.
-      for (const r of rows)
-        byAccount.set(accountId(r) || '', [...(byAccount.get(accountId(r) || '') || []), r]);
-      if (byAccount.size > 1) for (const part of byAccount.values()) examine(key, part);
-      return;
-    }
-    if (!fresh || days.filter((d) => dayDistance(d, day) <= 7).length < rows.length * 0.7) return;
-    if (seen.length < span * 0.75) return;
-    // After a raise, the forecast follows the new amount.
-    const current = recent.filter((r) => Math.abs(r.amount - latest.amount) <= latest.amount * 0.1),
-      amount = median(current.slice(0, 3).map((r) => r.amount)),
-      amounts = rows.map((r) => r.amount),
+      latest = recent[0],
+      days = rows.map((r) => Number(r.date.slice(8, 10))),
+      far = (d: number) => days.reduce((n, x) => n + dayDistance(x, d), 0),
+      day = days.reduce((best, d) => (far(d) < far(best) ? d : best), days[0]);
+    if (days.filter((d) => dayDistance(d, day) <= limits.dayGap).length < rows.length * limits.dayShare)
+      return false;
+    const byCycle = new Map<number, T[]>();
+    cycles(recent, day).forEach((cycle, n) => byCycle.set(cycle, [...(byCycle.get(cycle) || []), recent[n]]));
+    const seen = [...byCycle.keys()].sort((a, b) => a - b),
+      span = seen[seen.length - 1] - seen[0] + 1;
+    if (rows.length > seen.length * 1.34 || seen.length < span * 0.75) return false;
+    const amounts = rows.map((r) => r.amount),
+      middle = median(amounts);
+    if (Math.max(...amounts) > middle * limits.spread || Math.min(...amounts) * limits.spread < middle)
+      return false;
+    // The usual amount of the last months: a bonus does not move it, a raise does from its second month.
+    const amount = median(recent.slice(0, 3).map((r) => r.amount)),
       stable = Math.max(...amounts) - Math.min(...amounts) <= Math.max(...amounts) * 0.02;
-    if (seen.length < 3 && !(seen.length === 2 && stable)) return;
-    found.push({
-      key: key + '|' + Math.round(Math.log(amount) / Math.log(1.25)),
-      kind: latest.kind,
-      label: latest.label,
-      categoryId: latest.categoryId,
-      amount,
-      day,
-      months: seen.length,
-      lastDate: latest.date,
-      ids: rows.map((r) => r.id),
-      confidence:
-        latest.flowType !== 'review' && seen.length >= (key.includes('|?') ? 5 : 3) ? 'sure' : 'possible',
-      cadence: 'monthly',
-    });
+    if (seen.length < limits.least && !(seen.length === 2 && stable && limits.least === 3)) return false;
+    const account = accountId(latest) || '',
+      // The latest statement of that account must still show it, give or take a cycle.
+      ended = daysBetween(latest.date, lastSeen.get(account) || latest.date) > 40;
+    if (!ended || withEnded)
+      found.push({
+        key: key + '|' + Math.round(Math.log(amount) / Math.log(1.25)),
+        kind: latest.kind,
+        label: latest.label,
+        categoryId: latest.categoryId,
+        amount,
+        day,
+        months: seen.length,
+        lastDate: latest.date,
+        // One operation a month: a second purchase in the same shop stays everyday spending.
+        ids: [...byCycle.values()].map(
+          (same) =>
+            same.reduce((best, r) =>
+              Math.abs(r.amount - amount) < Math.abs(best.amount - amount) ? r : best,
+            ).id,
+        ),
+        confidence: latest.flowType !== 'review' && seen.length >= limits.sure ? 'sure' : 'possible',
+        cadence: 'monthly',
+        account,
+        ...(ended ? { ended } : {}),
+      });
+    return true;
   };
   for (const [key, all] of groups) {
-    const before = found.length;
-    for (const rows of key.includes('|?') ? amountGroups(all) : joinRaises(amountGroups(all)))
-      examine(key, rows);
-    const once = found.length === before && yearly(key, all, today);
-    if (once) found.push(once);
+    if (key.includes('|?')) {
+      for (const rows of amountGroups(all, 0.9))
+        examine(key, rows, { spread: 1.12, dayGap: 7, dayShare: 0.7, least: 3, sure: 5 });
+      continue;
+    }
+    for (const part of splitAccounts(all, (e) => accountId(e) || '')) {
+      const before = found.length;
+      // A salary and the small refunds of the same employer are two things: never one item across a gap of half.
+      for (const level of amountGroups(part, 0.5, true)) {
+        const steady =
+            Math.max(...level.map((r) => r.amount)) <= Math.min(...level.map((r) => r.amount)) * 1.12,
+          whole = { spread: 2.2, dayGap: steady ? 7 : 5, dayShare: steady ? 0.7 : 0.8 };
+        // An expense whose amount moves needs a longer history: three visits to a shop are not a bill.
+        if (
+          examine(key, level, {
+            ...whole,
+            ...(steady || level[0].kind === 'income' ? { least: 3, sure: 3 } : { least: 4, sure: 5 }),
+          })
+        )
+          continue;
+        const often = level.length > new Set(level.map((r) => r.date.slice(0, 7))).size * 1.5;
+        // Where the household also shops, only an unchanged amount on an unchanged day is a subscription.
+        if (often)
+          for (const rows of amountGroups(level, 0.98))
+            examine(key, rows, { spread: 1.03, dayGap: 3, dayShare: 0.9, least: 4, sure: 4 });
+        else
+          for (const rows of joinRaises(amountGroups(level, 0.9)))
+            examine(key, rows, { spread: 1.6, dayGap: 7, dayShare: 0.7, least: 3, sure: 3 });
+      }
+      const once = found.length === before && yearly(key, part, today);
+      if (once) found.push({ ...once, account: accountId(part[0]) || '' });
+    }
   }
-  return found.sort((a, b) => b.amount - a.amount);
+  // The same key on two accounts would make two items impossible to tell apart once saved.
+  const uses = new Map<string, number>();
+  for (const f of found) uses.set(f.key, (uses.get(f.key) || 0) + 1);
+  return found
+    .map(({ account, ...f }) => {
+      const cut = f.key.lastIndexOf('|');
+      return uses.get(f.key)! > 1 ? { ...f, key: `${f.key.slice(0, cut)}#${account}${f.key.slice(cut)}` } : f;
+    })
+    .sort((a, b) => b.amount - a.amount);
 }
+/** Payee of a detection key, without its account and its amount: how a saved item recognises it later. */
+export const keyStem = (key: string) => key.slice(0, key.lastIndexOf('|')).replace(/#[^|]*$/, '');

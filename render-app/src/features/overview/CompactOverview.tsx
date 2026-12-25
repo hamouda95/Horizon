@@ -143,7 +143,7 @@ export default function CompactOverview({
     0,
   );
   const wealth = currentWealth(accounts),
-    budgetStatus = categoryBudgetProgress(totals.expense, budgetCents);
+    budgetStatus = categoryBudgetProgress(counted, budgetCents);
   return (
     <section className="compact-overview" aria-label="Résumé du foyer">
       <div className="compact-heading">

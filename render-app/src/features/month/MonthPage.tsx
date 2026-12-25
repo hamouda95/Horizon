@@ -120,7 +120,7 @@ export default function MonthPage({
   );
   const detected = useMemo(
     () =>
-      detections(entries, (e) => accountOf(e)?.id, ownerOf, people, today).filter(
+      detections(entries, (e) => accountOf(e)?.id, ownerOf, people, today, true).filter(
         (d) => d.cadence === 'monthly' && (person || !d.betweenMembers),
       ),
     [entries, accountOf, ownerOf, people, person, today],

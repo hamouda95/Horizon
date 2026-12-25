@@ -1,7 +1,7 @@
 import { budgetMonth, shiftMonth } from '../../lib/period';
 import type { Entry } from '../../hooks/household-data';
 import { lineMonth, type BudgetLine } from '../annual/annual-budget';
-import { detectRecurring, type Recurring } from './recurring';
+import { detectRecurring, keyStem, type Recurring } from './recurring';
 import { memberTransfers } from '../../lib/person-view';
 
 // Calcul des mois à venir à partir des opérations régulières, des choix du foyer et du budget annuel.
@@ -46,10 +46,9 @@ export function matchSaved<T extends Recurring & { personId?: string | null }>(
   detected: T[],
   items: ForecastItem[],
 ): Map<T, ForecastItem> {
-  const stem = (key: string) => key.slice(0, key.lastIndexOf('|')),
-    pairs = detected.flatMap((d) =>
+  const pairs = detected.flatMap((d) =>
       items
-        .filter((i) => i.match_key && stem(i.match_key) === stem(d.key))
+        .filter((i) => i.match_key && keyStem(i.match_key) === keyStem(d.key))
         .map((i) => ({
           d,
           i,
@@ -96,28 +95,22 @@ export function fixedItems(items: ForecastItem[], detected: Detection[], firstMo
   const open = detected.filter(
       (d) => visible({ person_id: d.personId, between_members: d.betweenMembers }) && !handled.has(d),
     ),
-    seen = new Map<string, number>(),
-    asItem = (d: Detection): FixedItem => {
-      // Two accounts may hold the same subscription: the key is shared, the row is not.
-      const twin = seen.get(d.key) || 0;
-      seen.set(d.key, twin + 1);
-      return {
-        id: twin ? `${d.key}#${twin}` : d.key,
-        source: 'detected',
-        kind: d.kind,
-        label: d.label,
-        categoryId: d.categoryId,
-        amount: d.amount,
-        cadence: d.cadence,
-        start: d.cadence === 'yearly' ? shiftMonth(d.lastDate.slice(0, 7), 12) : firstMonth,
-        end: null,
-        months: d.months,
-        matchKey: d.key,
-        personId: d.personId,
-        betweenMembers: d.betweenMembers,
-        ids: d.ids,
-      };
-    };
+    asItem = (d: Detection): FixedItem => ({
+      id: d.key,
+      source: 'detected',
+      kind: d.kind,
+      label: d.label,
+      categoryId: d.categoryId,
+      amount: d.amount,
+      cadence: d.cadence,
+      start: d.cadence === 'yearly' ? shiftMonth(d.lastDate.slice(0, 7), 12) : firstMonth,
+      end: null,
+      months: d.months,
+      matchKey: d.key,
+      personId: d.personId,
+      betweenMembers: d.betweenMembers,
+      ids: d.ids,
+    });
   return {
     fixed: [...saved, ...open.filter((d) => d.confidence === 'sure').map(asItem)],
     pending: open.filter((d) => d.confidence === 'possible').map(asItem),
@@ -138,6 +131,7 @@ export function detections(
   ownerOf: (entry: Entry) => string | null,
   people: { id: string; name: string }[],
   today: string,
+  withEnded = false,
 ): Detection[] {
   const byId = new Map(entries.map((e) => [e.id, e])),
     owner = (d: Recurring) => {
@@ -150,6 +144,7 @@ export function detections(
     accountId,
     people.map((p) => p.name),
     today,
+    withEnded,
   ).map((d): Detection => ({ ...d, personId: owner(d), betweenMembers: false }));
   const internal = people.flatMap((p) =>
     detectRecurring(
@@ -159,6 +154,7 @@ export function detections(
       accountId,
       [],
       today,
+      withEnded,
     ).map((d): Detection => ({ ...d, key: `${p.id}|${d.key}`, personId: p.id, betweenMembers: true })),
   );
   return [...usual, ...internal];

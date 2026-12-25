@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 import { detectRecurring } from './recurring';
-import { fixedItems, forecastMonths, usualSpending, type FixedItem, type ForecastItem } from './forecast';
+import {
+  fixedItems,
+  forecastMonths,
+  matchSaved,
+  usualSpending,
+  type FixedItem,
+  type ForecastItem,
+} from './forecast';
 import type { Entry } from '../../hooks/household-data';
 import type { BudgetLine } from '../annual/annual-budget';
 let n = 0;
@@ -285,4 +292,68 @@ it('propose une charge annuelle à sa prochaine date, sans la compter d’office
     );
   expect(fixed).toEqual([]);
   expect(pending.map((p) => [p.cadence, p.start, p.amount])).toEqual([['yearly', '2027-03', 62000]]);
+});
+const year = [
+  '2025-11',
+  '2025-12',
+  ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`),
+];
+const wage = (amount: (n: number) => number, count = 13) =>
+  year
+    .slice(0, count)
+    .map((m, n) => e('VIR SEPA EMPLOYEUR FICTIF', amount(n), m + '-28', { kind: 'income' }));
+it('garde le salaire malgré une prime ou des heures supplémentaires', () => {
+  const bonus = run([...wage((n) => (n === 0 || n === 12 ? 430000 : 240000)), e('X', 500, '2026-12-23')]);
+  expect(bonus.map((f) => [f.amount, f.confidence])).toEqual([[240000, 'sure']]);
+  const amounts = [2310, 2540, 2190, 2480, 2620, 2250, 2400, 2580, 2210, 2350, 2600, 2280, 2450];
+  const varied = run(wage((n) => amounts[n] * 100));
+  expect(varied.map((f) => [f.amount, f.confidence, f.months])).toEqual([[245000, 'sure', 13]]);
+  // Le petit remboursement du même employeur reste à part.
+  expect(
+    run([...wage(() => 240000), e('VIR SEPA EMPLOYEUR FICTIF', 10800, '2026-10-12', { kind: 'income' })]).map(
+      (f) => f.amount,
+    ),
+  ).toEqual([240000]);
+});
+it('sépare deux membres clients du même assureur, avec des clés distinctes', () => {
+  const found = run([
+    ...year.map((m) => e('PRLV ASSUREUR', 8500, m + '-05')),
+    ...year.slice(-4).map((m) => e('PRLV ASSUREUR', 8500, m + '-05', { acc: 'b' })),
+  ]);
+  expect(found.map((f) => [f.amount, f.months])).toEqual([
+    [8500, 14],
+    [8500, 4],
+  ]);
+  expect(new Set(found.map((f) => f.key)).size).toBe(2);
+  // Une ancienne ligne enregistrée, sans compte dans sa clé, est toujours reconnue.
+  const old = { id: 's', match_key: found[0].key.replace(/#[^|]*/, ''), amount_cents: 8500 } as ForecastItem;
+  expect(matchSaved(found, [old]).size).toBe(1);
+});
+it('ne prend pas des achats répétés pour une dépense fixe', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let wrong = 0;
+  for (let home = 0; home < 60; home++) {
+    const rows = year.flatMap((m) =>
+      Array.from({ length: 7 }, () =>
+        e(
+          'CARTE SUPERMARCHE FICTIF',
+          Math.round(1500 + random() * 10000),
+          `${m}-${String(1 + Math.floor(random() * 23)).padStart(2, '0')}`,
+        ),
+      ),
+    );
+    wrong += run(rows).filter((f) => f.confidence === 'sure').length;
+  }
+  expect(wrong).toBeLessThanOrEqual(1);
+});
+it('garde un loyer terminé pour les mois passés seulement', () => {
+  const rows = [
+    ...year.slice(0, 9).map((m) => e('PRLV ANCIEN BAILLEUR', 85000, m + '-05')),
+    e('X', 500, '2026-12-20'),
+  ];
+  expect(run(rows)).toEqual([]);
+  expect(detectRecurring(rows, (x) => x.acc, [], '2026-12-24', true)).toMatchObject([
+    { ended: true, amount: 85000 },
+  ]);
 });

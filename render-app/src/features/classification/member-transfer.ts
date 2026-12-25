@@ -15,7 +15,7 @@ const transferCue =
   /\b(?:vir|virement|virements|transfert|to|from|envoye|envoyee|recu|recue|paiement|wero|lydia|paylib)\b/;
 
 // A wage or a rent often quotes the member it concerns in its reason: that is not money moving between members.
-const outsideMoney = /\b(?:salaires?|paie|payroll|remuneration|loyers?)\b/;
+const outsideMoney = /\b(?:salaires?|paie|payroll|remuneration|loyers?|frais|rbt|remb\w*|cpam)\b/;
 
 /**
  * A transfer sent to or received from an adult of the household moves money inside it: it is neither income nor
