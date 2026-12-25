@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
@@ -122,7 +123,7 @@ export default function SavingsMovementTracker({
     setSaving(false);
   }
   async function removeMovement(movement: Movement) {
-    if (!window.confirm('Supprimer ce mouvement du suivi ?')) return;
+    if (!confirmText('Supprimer ce mouvement du suivi ?')) return;
     setSaving(true);
     setError('');
     setNotice('');

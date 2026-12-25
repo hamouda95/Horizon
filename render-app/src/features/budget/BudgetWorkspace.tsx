@@ -128,6 +128,10 @@ export default function BudgetWorkspace({
           {
             label: margin < 0 && allocated.length ? 'Dépassement du budget' : 'Budget restant',
             value: unavailable ? '—' : allocated.length ? money(Math.abs(margin)) : 'À définir',
+            note:
+              allocated.length && spent > allocatedSpent
+                ? 'Dont ' + money(spent - allocatedSpent) + ' hors enveloppe, non comparés'
+                : undefined,
             hint:
               spent > allocatedSpent
                 ? 'Catégories avec enveloppe ; ' + money(spent - allocatedSpent) + ' dépensés hors enveloppe'

@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { displayText } from '../../lib/text';
@@ -154,7 +155,7 @@ export default function HouseholdDocumentsPage({
     }
   }
   async function remove(row: DocumentRow) {
-    if (!window.confirm(`Supprimer « ${row.file_name} » du coffre du foyer ?`)) return;
+    if (!confirmText(`Supprimer « ${row.file_name} » du coffre du foyer ?`)) return;
     setBusy(true);
     setError('');
     setNotice('');

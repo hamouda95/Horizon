@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
@@ -124,9 +125,7 @@ export default function HouseholdGoalsPage({
   }
   async function remove(goal: Goal) {
     if (
-      !window.confirm(
-        `Supprimer l’objectif « ${goal.title} » ? Les mouvements restent dans le suivi général.`,
-      )
+      !confirmText(`Supprimer l’objectif « ${goal.title} » ? Les mouvements restent dans le suivi général.`)
     )
       return;
     setBusy(true);

@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -9,7 +10,6 @@ import { appLocale } from '../../lib/locale';
 import { displayText } from '../../lib/text';
 import { parseEuroCents } from '../../lib/money';
 import { localToday } from '../../lib/dates';
-import { translateDisplayed } from '../../lib/dom-translation';
 import { ModuleHeader, MetricStrip, ModuleTabs, ModuleDrawer } from '../../components/ModuleUI';
 import type { Entry } from '../../hooks/household-data';
 import {
@@ -212,7 +212,7 @@ export default function AnnualBudgetPage({
     setBusy(false);
   }
   async function remove(line: BudgetLine) {
-    if (!window.confirm(translateDisplayed(`Supprimer le poste « ${line.label} » ?`))) return;
+    if (!confirmText(`Supprimer le poste « ${line.label} » ?`)) return;
     setBusy(true);
     const { error: failure } = await supabase
       .from('household_budget_lines')
@@ -228,10 +228,8 @@ export default function AnnualBudgetPage({
   }
   async function applyCeilings() {
     if (
-      !window.confirm(
-        translateDisplayed(
-          `Remplacer les plafonds mensuels de ${year} par ce budget ? Les plafonds déjà saisis pour ces catégories seront écrasés.`,
-        ),
+      !confirmText(
+        `Remplacer les plafonds mensuels de ${year} par ce budget ? Les plafonds déjà saisis pour ces catégories seront écrasés.`,
       )
     )
       return;

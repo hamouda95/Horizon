@@ -40,10 +40,12 @@ const valueOf = (y: ProjectionYear, key: (typeof series)[number]['key']) =>
   key === 'loan' ? y.loan.wealth : key === 'cash' ? y.cash.wealth : y.renting;
 
 function WealthChart({ years }: { years: ProjectionYear[] }) {
-  const width = 760,
+  // On a phone the drawing is shrunk by half: a narrower one keeps its texts readable.
+  const narrow = window.innerWidth <= 650,
+    width = narrow ? 420 : 760,
     height = 260,
-    left = 52,
-    bottom = 26,
+    left = 58,
+    bottom = 30,
     values = years.flatMap((y) => series.map((s) => valueOf(y, s.key))),
     top = Math.max(1, ...values),
     low = Math.min(0, ...values);
@@ -62,7 +64,7 @@ function WealthChart({ years }: { years: ProjectionYear[] }) {
         ))}
         {years.map(
           (r, i) =>
-            i % Math.ceil(years.length / 8) === 0 && (
+            i % Math.ceil(years.length / (narrow ? 4 : 8)) === 0 && (
               <text key={r.year} x={x(i)} y={height - 6} textAnchor="middle">
                 {r.year}
               </text>

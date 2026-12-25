@@ -79,7 +79,7 @@ export default function QuickAdd({ categories, suggest, onSave, onMore, onClose 
         <label>
           Montant (€)
           <input
-            autoFocus
+            data-autofocus
             required
             inputMode="decimal"
             placeholder="0,00"

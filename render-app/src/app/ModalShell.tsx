@@ -1,9 +1,10 @@
 import { X } from 'lucide-react';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useDialog } from '../components/useDialog';
 import { displayText } from '../lib/text';
 
-// Fenêtre des dialogues de l'app (opération, profil, préférences, foyer…). Le navigateur garde le clavier à
-// l'intérieur ; Échap et le clic à côté ferment, après confirmation si quelque chose a été saisi.
+// Fenêtre des dialogues de l'app (opération, profil, préférences, foyer…). Fermeture, clavier
+// et question avant de perdre une saisie : voir components/useDialog.ts.
 
 export default function ModalShell({
   label,
@@ -19,35 +20,9 @@ export default function ModalShell({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null),
-    dirty = useRef(false);
-  useLayoutEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    // Fermer avant le retrait de la page rend le clavier au bouton d'origine.
-    return () => dialog?.close();
-  }, []);
-  function leave() {
-    if (dirty.current && !window.confirm(displayText('Fermer sans enregistrer ? Votre saisie sera perdue.')))
-      return;
-    onClose();
-  }
+  const { leave, props } = useDialog(onClose, { locked });
   return (
-    <dialog
-      ref={ref}
-      className="overlay"
-      aria-label={displayText(label)}
-      onCancel={(e) => {
-        // Un champ ou un sélecteur de fichier peut aussi émettre « cancel ».
-        if (e.target !== e.currentTarget) return;
-        e.preventDefault();
-        leave();
-      }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !locked) leave();
-      }}
-      onInput={() => (dirty.current = true)}
-    >
+    <dialog {...props} className="overlay" aria-label={displayText(label)}>
       <div className="dialog">
         {error && (
           <div className="error" role="alert">

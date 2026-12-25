@@ -144,8 +144,8 @@ export default function HouseholdSetupDialog({
         ))}
       </div>
       <p className="field-help">
-        Vous pouvez aussi inviter un adulte à rejoindre l’application depuis le menu de bienvenue. Les enfants
-        n’ont pas besoin de créer un compte.
+        Vous pouvez aussi inviter un adulte à rejoindre l’application depuis « Inviter un proche ». Les
+        enfants n’ont pas besoin de créer un compte.
       </p>
       {isCreating && (
         <StartingAccountsEditor rows={startingAccounts} setRows={setStartingAccounts} disabled={saving} />

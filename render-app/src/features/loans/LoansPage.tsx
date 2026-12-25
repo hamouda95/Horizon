@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { shortDate } from '../../lib/dates';
 import { errorMessage } from '../../lib/errors';
 import { appCurrency } from '../../lib/currency';
@@ -141,7 +142,7 @@ export default function LoansPage({
   // A manual loan entry doubling a real bank operation: keep the real one, attached, and remove the manual copy.
   async function replaceDuplicate(loan: Loan, manual: Entry, real: Entry) {
     if (
-      !window.confirm(
+      !confirmText(
         `Remplacer la saisie « ${manual.label} » du ${shortDate(manual.date)} par le vrai virement « ${real.label} » du ${shortDate(real.date)} ? La saisie manuelle sera supprimée et le virement rattaché au prêt : les ${money(real.amount)} ne compteront plus deux fois.`,
       )
     )
@@ -196,7 +197,7 @@ export default function LoansPage({
     const detail = linked.length
       ? ` Ses ${plural(linked.length, 'opération liée', 'opérations liées')} seront ${imported ? `supprimées, sauf ${plural(imported, 'opération importée', 'opérations importées')} d’un relevé, qui ${imported > 1 ? 'repassent' : 'repasse'} « à vérifier »` : 'supprimées'}.`
       : '';
-    if (!window.confirm(`Supprimer le prêt « ${loan.borrower} » ?${detail} Cette action est définitive.`))
+    if (!confirmText(`Supprimer le prêt « ${loan.borrower} » ?${detail} Cette action est définitive.`))
       return;
     const { error } = await supabase.rpc('delete_household_loan', {
       p_household_id: householdId,
@@ -607,7 +608,7 @@ export default function LoansPage({
                             onClick={() =>
                               run(async () => {
                                 if (
-                                  !window.confirm(
+                                  !confirmText(
                                     `Mettre la créance antérieure à 0 ? Le prêt ne comptera plus que les opérations rattachées.`,
                                   )
                                 )

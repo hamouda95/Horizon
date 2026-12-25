@@ -8540,6 +8540,23 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Your session has expired. Sign in again.',
     ar: 'انتهت جلستك. سجّل الدخول من جديد.',
   },
+  'Dont {0} hors enveloppe, non comparés': {
+    en: 'Including {0} outside envelopes, not compared',
+    ar: 'منها {0} خارج الظروف، دون مقارنة',
+  },
+  'Déconnecter Horizon sur tous vos appareils, y compris celui-ci ?': {
+    en: 'Sign out of Horizon on all your devices, including this one?',
+    ar: 'تسجيل الخروج من Horizon على كل أجهزتك، بما فيها هذا الجهاز؟',
+  },
+  'Désactiver la double authentification ? Votre compte ne sera plus protégé que par votre mot de passe.': {
+    en: 'Turn off two-step verification? Your account will only be protected by your password.',
+    ar: 'إيقاف التحقق بخطوتين؟ سيبقى حسابك محميًا بكلمة المرور فقط.',
+  },
+  'Vous pouvez aussi inviter un adulte à rejoindre l’application depuis « Inviter un proche ». Les enfants n’ont pas besoin de créer un compte.':
+    {
+      en: 'You can also invite an adult to join the app from “Invite someone”. Children do not need an account.',
+      ar: 'يمكنك أيضًا دعوة شخص بالغ للانضمام من «دعوة قريب». لا يحتاج الأطفال إلى حساب.',
+    },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',

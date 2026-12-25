@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import {
   accountGroups,
@@ -241,7 +242,7 @@ export default function BankAccountManager({
     if (
       busy ||
       !ids.length ||
-      !window.confirm(
+      !confirmText(
         `Supprimer ${plural(ids.length, 'compte', 'comptes')} et leurs opérations importées ? Cette action supprime aussi les lignes liées dans le budget et leurs rapprochements. Les autres comptes restent conservés.`,
       )
     )
@@ -273,7 +274,7 @@ export default function BankAccountManager({
       to = mine.find((a) => a.id === target);
     if (!from || !to) return;
     if (
-      !window.confirm(
+      !confirmText(
         `Fusionner « ${from.name} » dans « ${to.name} » ? Les opérations uniques seront conservées, les doublons stricts retirés, les corrections du compte destination conservées et le solde le plus récent retenu. La fiche source sera supprimée.`,
       )
     )
@@ -336,6 +337,7 @@ export default function BankAccountManager({
         </div>
         {owners.length > 0 && (
           <select
+            className="plain-field"
             aria-label="Filtrer par personne"
             value={personFilter}
             onChange={(e) => setPersonFilter(e.target.value)}

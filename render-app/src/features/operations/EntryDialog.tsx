@@ -149,7 +149,7 @@ export default function EntryDialog({
           <input
             required
             disabled={imported}
-            autoFocus={!editingId}
+            data-autofocus={!editingId || undefined}
             inputMode="decimal"
             type="number"
             min="0.01"

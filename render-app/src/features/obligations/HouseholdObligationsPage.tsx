@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { shortDate } from '../../lib/dates';
 import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
@@ -250,7 +251,7 @@ export default function HouseholdObligationsPage({
     setBusy(false);
   }
   async function remove(row: Obligation) {
-    if (!window.confirm(`Supprimer l’échéance « ${row.title} » ?`)) return;
+    if (!confirmText(`Supprimer l’échéance « ${row.title} » ?`)) return;
     setBusy(true);
     setError('');
     const { error: removeError } = await supabase.from('household_obligations').delete().eq('id', row.id);

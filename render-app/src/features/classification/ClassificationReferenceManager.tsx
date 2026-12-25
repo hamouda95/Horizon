@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { SortButton, ariaSort, sortRows, type SortState } from '../../components/SortHeader';
@@ -182,7 +183,7 @@ export default function ClassificationReferenceManager({
   async function remove(keys: string[]) {
     if (!keys.length) return;
     if (
-      !window.confirm(
+      !confirmText(
         `Supprimer ${plural(keys.length, 'règle', 'règles')} ? Les opérations déjà classées ne changent pas.`,
       )
     )
@@ -200,7 +201,7 @@ export default function ClassificationReferenceManager({
   async function removeAll() {
     if (
       !rules.length ||
-      !window.confirm(
+      !confirmText(
         `Supprimer les ${rules.length} règles du foyer ? Les opérations déjà classées ne changent pas.`,
       )
     )
@@ -219,7 +220,7 @@ export default function ClassificationReferenceManager({
   async function applyToExisting() {
     if (!plan || !pending) return;
     if (
-      !window.confirm(
+      !confirmText(
         `Appliquer les règles à ${plural(pending, 'opération existante', 'opérations existantes')} ? Leur catégorie et leur nature seront remplacées par celles des règles. Les montants et les dates ne changent pas.`,
       )
     )

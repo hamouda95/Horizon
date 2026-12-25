@@ -1,5 +1,5 @@
 import { displayText } from '../lib/text';
-import { useLayoutEffect, useRef } from 'react';
+import { useDialog } from './useDialog';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 
@@ -27,7 +27,7 @@ export function ModuleHeader({
 export function MetricStrip({
   items,
 }: {
-  items: { label: string; value: string; hint?: string; tone?: string }[];
+  items: { label: string; value: string; hint?: string; note?: string; tone?: string }[];
 }) {
   return (
     <div className="metric-strip">
@@ -35,6 +35,7 @@ export function MetricStrip({
         <div className={'metric-tile ' + (i.tone || '')} key={i.label} title={i.hint}>
           <span>{displayText(i.label)}</span>
           <strong>{i.value}</strong>
+          {i.note && <small>{displayText(i.note)}</small>}
         </div>
       ))}
     </div>
@@ -68,33 +69,13 @@ export function ModuleDrawer({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  // Before the page removes it: the browser then gives the keyboard back to the button that opened it.
-  useLayoutEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) {
-      d.showModal();
-      d.querySelector<HTMLInputElement>('[data-autofocus]')?.focus();
-    }
-    return () => d?.close();
-  }, []);
+  const { leave, props } = useDialog(onClose);
   return (
-    <dialog
-      ref={ref}
-      className="module-drawer"
-      aria-label={displayText(title)}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="drawer-inner" onClick={(e) => e.stopPropagation()}>
+    <dialog {...props} className="module-drawer" aria-label={displayText(title)}>
+      <div className="drawer-inner">
         <div className="drawer-heading">
           <h2>{displayText(title)}</h2>
-          <button type="button" className="icon-button" aria-label="Fermer" onClick={onClose}>
+          <button type="button" className="icon-button" aria-label="Fermer" onClick={leave}>
             <X size={20} />
           </button>
         </div>

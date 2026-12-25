@@ -305,7 +305,7 @@
   height: 5px;
   margin: 0;
 }
-.module-table .category-meter + small {
+.app .module-table .category-meter + small {
   margin-inline-start: 9px;
 }
 .module-table small {
@@ -3542,7 +3542,7 @@ button.simple-main:hover {
 }
 
 /* Téléphone : rien ne sort de l'écran, et le bouton « + » ne cache jamais la fin d'une page. */
-.content {
+.app .content {
   padding-bottom: 96px;
 }
 .loan-form,
@@ -3609,6 +3609,38 @@ html[lang='ar']
     display: none;
   }
   .projection-chart text {
-    font-size: 17px;
+    font-size: 13px;
   }
+}
+
+dialog:focus {
+  outline: none;
+}
+.selection-toolbar input[type='search'] {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.metric-tile small {
+  display: block;
+}
+.app .plain-field {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+}
+@media (max-width: 560px) {
+  .app .content {
+    padding-bottom: 96px;
+  }
+  .forecast-page .forecast-detail ul {
+    max-width: calc(100vw - 112px);
+  }
+}
+/* Un montant se lit toujours de gauche à droite, même en arabe. */
+html[lang='ar'] :is(strong, td, .amount, .simple-main strong) {
+  direction: ltr;
+  unicode-bidi: isolate;
 }

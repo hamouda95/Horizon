@@ -1,3 +1,4 @@
+import { confirmText } from '../lib/confirm';
 import { errorMessage } from '../lib/errors';
 import type { User } from '@supabase/supabase-js';
 import type { CSSProperties } from 'react';
@@ -405,10 +406,8 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
       try {
         // Opening a link is not an agreement: what is typed next would go to someone else's household.
         if (
-          !window.confirm(
-            displayText(
-              'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager mon foyer ».',
-            ),
+          !confirmText(
+            'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager mon foyer ».',
           )
         )
           return;

@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import { displayText, plural } from '../../lib/text';
 import { useMemo, useState } from 'react';
@@ -236,7 +237,7 @@ export default function CategoryManager({
   async function mergeSub(target: Subcategory, source: Subcategory) {
     const ids = entries.filter((e) => e.subcategoryId === source.id).map((e) => e.id);
     if (
-      !window.confirm(
+      !confirmText(
         `Fusionner « ${source.name} » dans « ${target.name} » ? ${plural(ids.length, 'opération sera déplacée', 'opérations seront déplacées')}, puis « ${source.name} » sera archivée.`,
       )
     )
@@ -254,7 +255,7 @@ export default function CategoryManager({
     const moved = entries.filter((e) => e.categoryId === source.id),
       targetSubs = subcategories.filter((s) => s.category_id === target.id && s.active);
     if (
-      !window.confirm(
+      !confirmText(
         `Fusionner la catégorie « ${source.name} » dans « ${target.name} » ? ${plural(moved.length, 'opération sera déplacée', 'opérations seront déplacées')} (avec leur sous-catégorie quand elle existe aussi dans « ${target.name} »), puis « ${source.name} » sera archivée.`,
       )
     )

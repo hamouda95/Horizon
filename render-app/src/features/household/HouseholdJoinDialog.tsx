@@ -54,7 +54,7 @@ export default function HouseholdJoinDialog({
         <div className="join-link-field">
           <Link2 size={17} />
           <input
-            autoFocus
+            data-autofocus
             required
             value={value}
             onChange={(event) => setValue(event.target.value)}

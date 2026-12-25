@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { shortDate } from '../../lib/dates';
 import { errorMessage } from '../../lib/errors';
 import type { Dispatch, SetStateAction } from 'react';
@@ -254,7 +255,7 @@ export default function OperationsPage({
     if (busy || !ids.length) return;
     if (
       act === 'delete' &&
-      !window.confirm(
+      !confirmText(
         (ids.length === 1
           ? 'Supprimer cette opération ? Sa transaction bancaire liée et son rapprochement éventuel seront aussi supprimés.'
           : `Supprimer ${plural(ids.length, 'opération sélectionnée', 'opérations sélectionnées')} ? Leurs transactions bancaires liées et leurs rapprochements seront aussi supprimés.`) +
@@ -619,7 +620,7 @@ export default function OperationsPage({
                 disabled={busy}
                 onClick={() => {
                   if (
-                    window.confirm(
+                    confirmText(
                       translateDisplayed(
                         `Classer ces ${transfers.length} virements comme transferts internes ? Ils ne compteront plus ni comme dépenses, ni comme revenus.`,
                       ),
@@ -680,7 +681,7 @@ export default function OperationsPage({
                 disabled={busy}
                 onClick={() => {
                   if (
-                    window.confirm(
+                    confirmText(
                       translateDisplayed(
                         `Classer ${internal.length} opérations comme virements internes ? Elles ne compteront plus comme ${kind === 'expense' ? 'dépenses' : 'revenus'}. Vous pourrez modifier chacune ensuite.`,
                       ),

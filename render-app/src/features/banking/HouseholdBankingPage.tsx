@@ -1392,6 +1392,7 @@ export default function HouseholdBankingPage({
                         (facultatif, visible dans votre appli bancaire)
                       </small>
                       <input
+                        className="plain-field"
                         inputMode="decimal"
                         placeholder="ex. 1 250,00"
                         value={manualBalance}

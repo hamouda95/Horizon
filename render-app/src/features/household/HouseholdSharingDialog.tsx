@@ -1,3 +1,4 @@
+import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import { displayText } from '../../lib/text';
 import { appLocale } from '../../lib/locale';
@@ -90,7 +91,7 @@ export default function HouseholdSharingDialog({
     }
   }
   async function revokeInvite(id: string) {
-    if (!window.confirm('Révoquer cette invitation ?')) return;
+    if (!confirmText('Révoquer cette invitation ?')) return;
     setBusy(true);
     setError('');
     try {
@@ -104,7 +105,7 @@ export default function HouseholdSharingDialog({
     }
   }
   async function removeMember(member: Member) {
-    if (!window.confirm(`Retirer ${member.email} du foyer ?`)) return;
+    if (!confirmText(`Retirer ${member.email} du foyer ?`)) return;
     setBusy(true);
     setError('');
     try {
@@ -123,10 +124,8 @@ export default function HouseholdSharingDialog({
   }
   async function leave() {
     if (
-      !window.confirm(
-        displayText(
-          'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.',
-        ),
+      !confirmText(
+        'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.',
       )
     )
       return;
