@@ -20,10 +20,12 @@ export default function HouseholdSharingDialog({
   householdId,
   householdName,
   role,
+  onLeft,
 }: {
   householdId: string;
   householdName: string;
   role: 'owner' | 'member';
+  onLeft: () => Promise<void>;
 }) {
   const [email, setEmail] = useState(''),
     [inviteUrl, setInviteUrl] = useState(''),
@@ -118,6 +120,26 @@ export default function HouseholdSharingDialog({
       setBusy(false);
     }
   }
+  async function leave() {
+    if (
+      !window.confirm(
+        displayText(
+          'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.',
+        ),
+      )
+    )
+      return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error: leaveError } = await supabase.rpc('leave_household', { p_household_id: householdId });
+      if (leaveError) throw leaveError;
+      await onLeft();
+    } catch (e) {
+      setError((e as Error).message || 'Impossible de quitter ce foyer.');
+      setBusy(false);
+    }
+  }
   return (
     <div className="sharing-dialog">
       <span className="overline">Partage du foyer</span>
@@ -137,9 +159,14 @@ export default function HouseholdSharingDialog({
         </div>
       )}
       {role !== 'owner' ? (
-        <div className="field-help">
-          Seul le propriétaire du foyer peut créer des invitations ou gérer les accès.
-        </div>
+        <>
+          <div className="field-help">
+            Seul le propriétaire du foyer peut créer des invitations ou gérer les accès.
+          </div>
+          <button type="button" className="secondary" disabled={busy} onClick={() => void leave()}>
+            Quitter ce foyer
+          </button>
+        </>
       ) : (
         <>
           <form onSubmit={createInvite}>

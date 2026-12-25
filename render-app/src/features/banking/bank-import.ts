@@ -842,9 +842,7 @@ function xlsxRecords(bytes: Uint8Array) {
       column = Math.max(0, column - 1);
       const type = cell.getAttribute('t');
       const value = cell.getElementsByTagNameNS('*', 'v')[0]?.textContent || '';
-      // Excel stores -35.20 as -35.200000000000003.
-      let decoded =
-        (!type || type === 'n') && /^-?\d+\.\d{3,}$/.test(value) ? Number(value).toFixed(2) : value;
+      let decoded = !type || type === 'n' ? excelNumber(value) : value;
       if (type === 's') decoded = sharedStrings[Number(value)] || '';
       else if (type === 'inlineStr')
         decoded = [...cell.getElementsByTagNameNS('*', 't')].map((text) => text.textContent || '').join('');
@@ -854,6 +852,9 @@ function xlsxRecords(bytes: Uint8Array) {
   }
   return matrix;
 }
+/** Excel stores -35.20 as -35.200000000000003. */
+export const excelNumber = (value: string) =>
+  /^-?\d+\.\d{3,}$/.test(value) ? Number(value).toFixed(2) : value;
 export function parseXlsxStatement(
   buffer: ArrayBuffer | Uint8Array,
   defaultCurrency = appCurrency(),

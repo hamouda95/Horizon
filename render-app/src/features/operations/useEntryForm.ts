@@ -34,6 +34,7 @@ type Draft = {
   accountId: string;
   loanId: string;
   paymentMethod: string;
+  version?: number;
 };
 
 export function useEntryForm({
@@ -63,7 +64,8 @@ export function useEntryForm({
   setNotice: (message: string) => void;
 }) {
   const [saving, setSaving] = useState(false),
-    [editingId, setEditingId] = useState<string | null>(null);
+    [editingId, setEditingId] = useState<string | null>(null),
+    [version, setVersion] = useState<number | undefined>(undefined);
   const [kind, setKind] = useState<Kind>('expense'),
     [label, setLabel] = useState(''),
     [category, setCategory] = useState(''),
@@ -90,6 +92,8 @@ export function useEntryForm({
   /** Remplit la fiche ; sans opération, elle s'ouvre vide pour un ajout. */
   function fill(x: Partial<Entry> & { kind: Kind }) {
     setEditingId(x.id || null);
+    // Version à l'ouverture : l'actualisation en direct ne doit pas masquer la modification d'un autre membre.
+    setVersion(x.version);
     setKind(x.kind);
     setLabel(x.label || '');
     setCategory(x.category || '');
@@ -142,14 +146,16 @@ export function useEntryForm({
         person_id: draft.personId || null,
       };
       if (draft.id) {
-        const { data, error } = await supabase
-          .from('entries')
-          .update(payload)
-          .eq('id', draft.id)
-          .eq('household_id', home.id)
-          .select('id')
-          .maybeSingle();
+        let query = supabase.from('entries').update(payload).eq('id', draft.id).eq('household_id', home.id);
+        if (draft.version !== undefined) query = query.eq('row_version', draft.version);
+        const { data, error } = await query.select('id').maybeSingle();
         if (error) throw error;
+        if (!data && draft.version !== undefined) {
+          await reload();
+          throw Error(
+            'Cette opération a été modifiée ou supprimée entre-temps. Fermez la fiche et rouvrez-la pour partir de la dernière version.',
+          );
+        }
         if (!data) throw Error('Modification impossible : opération introuvable ou droits insuffisants.');
       } else {
         const { error } = await supabase.from('entries').insert({ ...payload, household_id: home.id });
@@ -208,6 +214,7 @@ export function useEntryForm({
       accountId,
       loanId,
       paymentMethod,
+      version: editingId ? version : undefined,
     });
     setSaving(false);
     if (!saved) return;

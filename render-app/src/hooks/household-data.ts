@@ -28,6 +28,7 @@ type RawEntryRow = Pick<
   | 'account_id'
   | 'loan_id'
   | 'payment_method'
+  | 'row_version'
 >;
 type EntryRow = Omit<
   RawEntryRow,
@@ -68,6 +69,8 @@ export type Entry = {
   accountId?: string | null;
   loanId?: string | null;
   paymentMethod?: string | null;
+  /** Augmente à chaque modification : évite d'écraser celle d'un autre membre. */
+  version?: number;
   /** Virement vers ou depuis un autre membre du foyer ; posé seulement dans une vue personnelle. */
   betweenMembers?: boolean;
 };
@@ -110,7 +113,7 @@ export function fetchHouseholdRows(
 ): Promise<CategoryRow[]>;
 export function fetchHouseholdRows(
   table: 'entries',
-  columns: 'id,kind,label,amount_cents,entry_date,category_id,frequency,income_allocation,expense_type,subcategory_id,bank_transaction_id,person_id,flow_type,account_id,loan_id,payment_method',
+  columns: 'id,kind,label,amount_cents,entry_date,category_id,frequency,income_allocation,expense_type,subcategory_id,bank_transaction_id,person_id,flow_type,account_id,loan_id,payment_method,row_version',
   householdId: string,
 ): Promise<EntryRow[]>;
 export function fetchHouseholdRows(

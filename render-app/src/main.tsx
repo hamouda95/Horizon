@@ -1,5 +1,5 @@
 import { displayText } from './lib/text';
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { setUiLanguage, uiLanguage } from './lib/i18n';
@@ -178,21 +178,25 @@ function App() {
     return () => subscription.unsubscribe();
   }, []);
   // An account protected by an authenticator app opens only once its code has been given in this session.
-  const token = session?.access_token;
+  const token = session?.access_token,
+    account = session?.user.id,
+    checkedAccount = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!token) {
       setSecondStep(null);
       return;
     }
     let live = true;
-    setSecondStep(null);
+    // The hourly token renewal checks again behind the scenes: hiding the app would lose what is being typed.
+    if (checkedAccount.current !== account) setSecondStep(null);
+    checkedAccount.current = account;
     void needsSecondStep().then((v) => {
       if (live) setSecondStep(v);
     });
     return () => {
       live = false;
     };
-  }, [token]);
+  }, [token, account]);
   const signedIn = Boolean(session) && mode !== 'update-password';
   useEffect(() => {
     if (signedIn && secondStep === false) return;
@@ -304,6 +308,14 @@ function App() {
       setBusy(false);
     }
   }
+  /** Leaves this device only (another button closes every session), and says so when it could not. */
+  async function leave() {
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error)
+      window.alert(
+        displayText('Déconnexion impossible pour le moment. Vérifiez votre connexion, puis réessayez.'),
+      );
+  }
   if (!configured)
     return (
       <div className="auth">
@@ -311,8 +323,9 @@ function App() {
         <p>Les paramètres Supabase ne sont pas configurés.</p>
       </div>
     );
-  if (!ready || (signedIn && secondStep === null)) return <div className="auth">Chargement…</div>;
-  if (signedIn && secondStep) return <SecondStep onSignOut={() => void supabase.auth.signOut()} />;
+  // Changing a forgotten password also needs the second step on a protected account.
+  if (!ready || (session && secondStep === null)) return <div className="auth">Chargement…</div>;
+  if (session && secondStep) return <SecondStep onSignOut={() => void leave()} />;
   if (session && signedIn)
     return (
       <Suspense
@@ -322,7 +335,7 @@ function App() {
           </div>
         }
       >
-        <Budget key={session.user.id} user={session.user} onSignOut={() => supabase.auth.signOut()} />
+        <Budget key={session.user.id} user={session.user} onSignOut={() => void leave()} />
       </Suspense>
     );
   const withPassword = mode === 'login' || mode === 'signup' || mode === 'update-password';

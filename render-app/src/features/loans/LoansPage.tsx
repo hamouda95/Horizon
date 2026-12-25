@@ -77,21 +77,14 @@ export default function LoansPage({
   async function linkEntry(loan: Loan) {
     const entry = entries.find((e) => e.id === linkId);
     if (!entry) throw Error('Choisissez une opération.');
-    const categoryName = entry.kind === 'income' ? 'Remboursement de prêt' : 'Prêt à un ami';
-    const { data: category } = await supabase
-      .from('categories')
-      .select('id')
-      .eq('household_id', householdId)
-      .eq('kind', entry.kind)
-      .eq('name', categoryName)
-      .maybeSingle();
+    const category = await loanCategory(entry);
     const { data, error } = await supabase
       .from('entries')
       .update({
         loan_id: loan.id,
         flow_type: 'loan',
         payment_method: linkMethod,
-        ...(category ? { category_id: category.id, subcategory_id: null } : {}),
+        ...(category ? { category_id: category, subcategory_id: null } : {}),
       })
       .eq('id', entry.id)
       .eq('household_id', householdId)
@@ -111,6 +104,16 @@ export default function LoansPage({
         : /\b(retrait|especes)\b/i.test(label)
           ? 'cash'
           : 'other';
+  async function loanCategory(entry: Entry): Promise<string | null> {
+    const { data } = await supabase
+      .from('categories')
+      .select('id')
+      .eq('household_id', householdId)
+      .eq('kind', entry.kind)
+      .eq('name', entry.kind === 'income' ? 'Remboursement de prêt' : 'Prêt à un ami')
+      .maybeSingle();
+    return data?.id || null;
+  }
   // Attaches an existing operation to a loan: nature « Prêt », loan category, payment method kept or guessed.
   async function attachEntry(loan: Loan, entry: Entry, method: string) {
     const categoryName = entry.kind === 'income' ? 'Remboursement de prêt' : 'Prêt à un ami';
@@ -127,7 +130,7 @@ export default function LoansPage({
         loan_id: loan.id,
         flow_type: 'loan',
         payment_method: method,
-        ...(category ? { category_id: category.id, subcategory_id: null } : {}),
+        ...(category ? { category_id: category, subcategory_id: null } : {}),
       })
       .eq('id', entry.id)
       .eq('household_id', householdId)
@@ -148,12 +151,14 @@ export default function LoansPage({
       )
     )
       return;
-    await attachEntry(loan, real, real.paymentMethod || guessMethod(real.label));
-    const { error } = await supabase
-      .from('entries')
-      .delete()
-      .eq('id', manual.id)
-      .eq('household_id', householdId);
+    const { error } = await supabase.rpc('replace_loan_entry', {
+      p_household_id: householdId,
+      p_manual_id: manual.id,
+      p_real_id: real.id,
+      p_loan_id: loan.id,
+      p_payment_method: real.paymentMethod || guessMethod(real.label),
+      p_category_id: await loanCategory(real),
+    });
     if (error) throw Error(loanErrorMessage(error));
     await onChanged();
   }

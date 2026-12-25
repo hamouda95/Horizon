@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/client';
 import type { Entry } from '../../hooks/household-data';
-import { runInBatches } from '../operations/bulk';
 import { canonicalName, duplicateGroups, existingSynonym } from './category-synonyms';
 import { moveInOrder } from './category-order';
 
@@ -233,26 +232,6 @@ export default function CategoryManager({
       }
     }, message);
   }
-  const bulk = (action: 'category', value: string) => async (batch: string[]) => {
-    const { data, error } = await supabase.rpc('bulk_manage_entries', {
-      p_household_id: householdId,
-      p_entry_ids: batch,
-      p_action: action,
-      p_value: value,
-    });
-    if (error) throw error;
-    return data ?? batch.length;
-  };
-  async function setSub(ids: string[], subId: string) {
-    for (let i = 0; i < ids.length; i += 200) {
-      const { error } = await supabase
-        .from('entries')
-        .update({ subcategory_id: subId })
-        .eq('household_id', householdId)
-        .in('id', ids.slice(i, i + 200));
-      if (error) throw error;
-    }
-  }
   async function mergeSub(target: Subcategory, source: Subcategory) {
     const ids = entries.filter((e) => e.subcategoryId === source.id).map((e) => e.id);
     if (
@@ -262,23 +241,12 @@ export default function CategoryManager({
     )
       return;
     await action(async () => {
-      if (target.category_id !== source.category_id) {
-        const r = await runInBatches(ids, bulk('category', target.category_id));
-        if (r.error) throw r.error;
-      }
-      await setSub(ids, target.id);
-      const { error } = await supabase
-        .from('household_merchant_rules')
-        .update({ category_id: target.category_id, subcategory_id: target.id })
-        .eq('household_id', householdId)
-        .eq('subcategory_id', source.id);
+      const { error } = await supabase.rpc('merge_subcategories', {
+        p_household_id: householdId,
+        p_source_id: source.id,
+        p_target_id: target.id,
+      });
       if (error) throw error;
-      const { error: archiveError } = await supabase
-        .from('subcategories')
-        .update({ active: false })
-        .eq('household_id', householdId)
-        .eq('id', source.id);
-      if (archiveError) throw archiveError;
     }, `« ${source.name} » fusionnée dans « ${target.name} ».`);
   }
   async function mergeCategory(target: Category, source: Category) {
@@ -291,32 +259,19 @@ export default function CategoryManager({
     )
       return;
     await action(async () => {
-      const r = await runInBatches(
-        moved.map((e) => e.id),
-        bulk('category', target.id),
-      );
-      if (r.error) throw r.error;
       // Subcategories with an equivalent in the target keep it; the others are cleared by the move.
+      const twins: Record<string, string> = {};
       for (const sub of subcategories.filter((s) => s.category_id === source.id)) {
         const twin = targetSubs.find((t) => canonicalName(t.name) === canonicalName(sub.name));
-        if (twin)
-          await setSub(
-            moved.filter((e) => e.subcategoryId === sub.id).map((e) => e.id),
-            twin.id,
-          );
+        if (twin) twins[sub.id] = twin.id;
       }
-      const { error } = await supabase
-        .from('household_merchant_rules')
-        .update({ category_id: target.id, subcategory_id: null })
-        .eq('household_id', householdId)
-        .eq('category_id', source.id);
+      const { error } = await supabase.rpc('merge_categories', {
+        p_household_id: householdId,
+        p_source_id: source.id,
+        p_target_id: target.id,
+        p_subcategories: twins,
+      });
       if (error) throw error;
-      const { error: archiveError } = await supabase
-        .from('categories')
-        .update({ active: false })
-        .eq('household_id', householdId)
-        .eq('id', source.id);
-      if (archiveError) throw archiveError;
     }, `Catégorie « ${source.name} » fusionnée dans « ${target.name} ».`);
   }
 

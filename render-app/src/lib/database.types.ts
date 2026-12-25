@@ -240,6 +240,7 @@ export type Database = {
           person_id: string | null
           subcategory_id: string | null
           flow_type: string
+          row_version: number
         }
         Insert: {
           account_id?:string|null;loan_id?:string|null;payment_method?:string|null;
@@ -434,7 +435,7 @@ export type Database = {
           mime_type: string
           note: string | null
           storage_path: string
-          uploaded_by: string
+          uploaded_by: string | null
         }
         Insert: {
           created_at?: string
@@ -1002,6 +1003,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      leave_household: { Args: { p_household_id: string }; Returns: undefined }
+      merge_categories: { Args: { p_household_id: string; p_source_id: string; p_target_id: string; p_subcategories?: Json }; Returns: number }
+      merge_subcategories: { Args: { p_household_id: string; p_source_id: string; p_target_id: string }; Returns: number }
+      replace_loan_entry: { Args: { p_household_id: string; p_manual_id: string; p_real_id: string; p_loan_id: string; p_payment_method: string; p_category_id?: string | null }; Returns: undefined }
       remove_household_member: {
         Args: { p_household_id: string; p_user_id: string }
         Returns: undefined

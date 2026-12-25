@@ -106,7 +106,7 @@ export function useHouseholdData(
         ),
         fetchHouseholdRows(
           'entries',
-          'id,kind,label,amount_cents,entry_date,category_id,frequency,income_allocation,expense_type,subcategory_id,bank_transaction_id,person_id,flow_type,account_id,loan_id,payment_method',
+          'id,kind,label,amount_cents,entry_date,category_id,frequency,income_allocation,expense_type,subcategory_id,bank_transaction_id,person_id,flow_type,account_id,loan_id,payment_method,row_version',
           selected.id,
         ),
         fetchHouseholdRows('monthly_budgets', 'id,month,income_cents,expense_cents', selected.id),
@@ -200,6 +200,7 @@ export function useHouseholdData(
           accountId: x.account_id,
           loanId: x.loan_id,
           paymentMethod: x.payment_method,
+          version: x.row_version,
           subcategory: subRows.find((y) => y.id === x.subcategory_id)?.name,
         })),
       );

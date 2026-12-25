@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
-import { strToU8, zipSync } from 'fflate';
 import { alignWithKnown, type KnownTransaction } from './bank-dedup';
-import { inferStatementFlowType, parseDelimitedStatement, parseXlsxStatement } from './bank-import';
+import { excelNumber, inferStatementFlowType, parseDelimitedStatement } from './bank-import';
 import { detectSource } from './statement-source';
 import { referenceMatch } from '../classification/classification-reference';
 
@@ -75,21 +74,16 @@ it('ne se laisse pas tromper par un guillemet isolé ou des virgules dans les li
   expect(commas.transactions.map((t) => t.label)).toEqual(['CB A, PARIS, FR', 'CB B, LYON, FR']);
 });
 it('arrondit les nombres d’Excel et numérote les lignes après les titres', () => {
-  const cell = (r: string, v: string) => `<c r="${r}" t="inlineStr"><is><t>${v}</t></is></c>`,
-    sheet = `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row>${cell('A1', 'Banque')}</row><row>${cell('A2', 'Date')}${cell('B2', 'Libellé')}${cell('C2', 'Montant')}</row><row>${cell('A3', '05/12/2026')}${cell('B3', 'PAIN')}<c r="C3"><v>-35.200000000000003</v></c></row></sheetData></worksheet>`,
-    preview = parseXlsxStatement(
-      zipSync({
-        'xl/worksheets/sheet1.xml': strToU8(sheet),
-        'xl/workbook.xml': strToU8(
-          '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>',
-        ),
-        'xl/_rels/workbook.xml.rels': strToU8(
-          '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
-        ),
-      }),
-    );
-  expect(preview.transactions.map((t) => [t.rowNumber, t.amountCents])).toEqual([[3, -3520]]);
-  expect(preview.firstRowNumber).toBe(3);
+  expect(['-35.200000000000003', '-8.0999999999999996', '12.5', '46000'].map(excelNumber)).toEqual([
+    '-35.20',
+    '-8.10',
+    '12.5',
+    '46000',
+  ]);
+  const preview = parseDelimitedStatement('Banque\nDate;Libellé;Montant\n05/12/2026;PAIN;-2,00', 'r.csv');
+  expect([preview.firstRowNumber, preview.transactions[0].rowNumber]).toEqual([3, 3]);
+  const untitled = parseDelimitedStatement('05/12/2026;PAIN;-2,00\n06/12/2026;LAIT;-1,00', 'r.csv');
+  expect([untitled.firstRowNumber, untitled.transactions[0].rowNumber]).toEqual([1, 1]);
 });
 it('n’impose pas un compte épargne à un relevé courant qui verse sur un livret', () => {
   const file = parseDelimitedStatement(

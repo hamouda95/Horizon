@@ -8315,6 +8315,49 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Spent this month',
     ar: 'المصروف هذا الشهر',
   },
+  'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager ».':
+    {
+      en: 'Join the household in this invitation? It is added to yours and becomes the one displayed. You can leave it from “Share”.',
+      ar: 'هل تريد الانضمام إلى أسرة هذه الدعوة؟ ستُضاف إلى أسرك وتصبح المعروضة. يمكنك مغادرتها من «مشاركة».',
+    },
+  'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.':
+    {
+      en: 'Leave this household? You will no longer have access. The operations and accounts you added stay in it.',
+      ar: 'هل تريد مغادرة هذه الأسرة؟ لن يمكنك الوصول إليها. تبقى فيها العمليات والحسابات التي أضفتها.',
+    },
+  'Quitter ce foyer': {
+    en: 'Leave this household',
+    ar: 'مغادرة هذه الأسرة',
+  },
+  'Impossible de quitter ce foyer.': {
+    en: 'Could not leave this household.',
+    ar: 'تعذرت مغادرة هذه الأسرة.',
+  },
+  'Déconnexion impossible pour le moment. Vérifiez votre connexion, puis réessayez.': {
+    en: 'Could not sign out right now. Check your connection, then try again.',
+    ar: 'تعذر تسجيل الخروج الآن. تحقق من الاتصال ثم أعد المحاولة.',
+  },
+  'Cette opération a été modifiée ou supprimée entre-temps. Fermez la fiche et rouvrez-la pour partir de la dernière version.':
+    {
+      en: 'This operation was changed or deleted in the meantime. Close it and reopen it to start from the latest version.',
+      ar: 'تم تعديل هذه العملية أو حذفها في هذه الأثناء. أغلقها ثم افتحها من جديد للبدء من أحدث نسخة.',
+    },
+  'Ligne de solde ou de total': {
+    en: 'Balance or total line',
+    ar: 'سطر رصيد أو مجموع',
+  },
+  'Opération annulée': {
+    en: 'Cancelled operation',
+    ar: 'عملية ملغاة',
+  },
+  'Opération encore en attente': {
+    en: 'Operation still pending',
+    ar: 'عملية لا تزال معلقة',
+  },
+  'Ce fichier contient {0} comptes. Exportez un relevé par compte, puis importez-les un par un.': {
+    en: 'This file contains {0} accounts. Export one statement per account, then import them one by one.',
+    ar: 'يحتوي هذا الملف على {0} حسابات. صدّر كشفًا لكل حساب ثم استوردها واحدًا تلو الآخر.',
+  },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',

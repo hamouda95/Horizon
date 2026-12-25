@@ -94,6 +94,14 @@ type DashboardAccount = Pick<
   | 'balance_as_of'
   | 'owner_person_id'
 >;
+/** Applique les ajouts et retraits du formulaire à la liste actuelle : une catégorie créée entre-temps est gardée. */
+function mergeTypes(current: string, opened: string[], edited: string[]): string[] {
+  const kept = (JSON.parse(current) as string[]).filter(
+    (name) => !opened.includes(name) || edited.includes(name),
+  );
+  return [...kept, ...edited.filter((name) => !opened.includes(name) && !kept.includes(name))];
+}
+
 export default function Budget({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const userId = user.id;
   const firstName = String(
@@ -108,6 +116,8 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     ),
     [profileBirth, setProfileBirth] = useState(String(user.user_metadata.date_of_birth || '')),
     [profileBusy, setProfileBusy] = useState(false);
+  /** Listes de catégories à l'ouverture des réglages, pour n'envoyer que ce qui a changé. */
+  const openedTypes = useRef<{ income: string[]; expense: string[] }>({ income: [], expense: [] });
   const inviteHandled = useRef(false);
   const bankCallbackHandled = useRef(false);
   const [tab, setTab] = useState(() => pageFromHash(window.location.hash)),
@@ -364,6 +374,15 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     void (async () => {
       setError('');
       try {
+        // Opening a link is not an agreement: what is typed next would go to someone else's household.
+        if (
+          !window.confirm(
+            displayText(
+              'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager ».',
+            ),
+          )
+        )
+          return;
         const { data, error: inviteError } = await supabase.rpc('accept_household_invite', {
           p_token: token,
         });
@@ -452,8 +471,8 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
       const { data: householdId, error: failure } = await supabase.rpc('configure_household_with_accounts', {
         p_household_id: createNewHousehold ? null : home?.id || null,
         p_name: name,
-        p_income_types: inc,
-        p_expense_types: exp,
+        p_income_types: creating ? inc : mergeTypes(home!.incomeTypes, openedTypes.current.income, inc),
+        p_expense_types: creating ? exp : mergeTypes(home!.expenseTypes, openedTypes.current.expense, exp),
         p_people: peopleDraft,
         p_accounts: startingAccountsPayload(creating ? startingAccounts : []),
         p_budget: creating ? startingBudgetPayload(setupIncome, setupExpense) : null,
@@ -481,6 +500,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
       setName(home.name);
       setInc(JSON.parse(home.incomeTypes));
       setExp(JSON.parse(home.expenseTypes));
+      openedTypes.current = { income: JSON.parse(home.incomeTypes), expense: JSON.parse(home.expenseTypes) };
       setPeopleDraft(
         home.people
           .filter((person) => person.active)
@@ -937,7 +957,15 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 today={now()}
               />
             ) : modal === 'sharing' && home ? (
-              <HouseholdSharingDialog householdId={home.id} householdName={home.name} role={home.role} />
+              <HouseholdSharingDialog
+                householdId={home.id}
+                householdName={home.name}
+                role={home.role}
+                onLeft={async () => {
+                  setModal('');
+                  await load();
+                }}
+              />
             ) : modal === 'setup' && home?.role === 'member' && !createNewHousehold ? (
               <div>
                 <span className="overline">Paramètres du foyer</span>
