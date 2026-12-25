@@ -81,6 +81,7 @@ export function normalizeMerchant(value: string): string {
 const genericTokens = new Set([
   'facture',
   'remboursement',
+  'paiemen',
   'cpte',
   'cpt',
   'inst',

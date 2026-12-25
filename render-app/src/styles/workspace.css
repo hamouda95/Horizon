@@ -304,7 +304,9 @@
   width: 100px;
   height: 5px;
   margin: 0;
-  margin-inline-end: 9px;
+}
+.module-table .category-meter + small {
+  margin-inline-start: 9px;
 }
 .module-table small {
   font-size: 10px;
@@ -3607,6 +3609,6 @@ html[lang='ar']
     display: none;
   }
   .projection-chart text {
-    font-size: 22px;
+    font-size: 17px;
   }
 }
