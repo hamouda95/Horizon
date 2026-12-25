@@ -55,6 +55,7 @@ export function shortLabel(label: string) {
     .replace(/^\s*(CARTE|CB|PRLV|PRELEVEMENT|VIR(EMENT)?|SEPA|INST|FACTURE)\b/i, ' ')
     .replace(/^\s*(SEPA|INST|CARTE)\b/i, ' ')
     .replace(/^\s*INST\b/i, ' ')
+    .replace(/^\s*(CPTE A CPTE\s+)?(RECU|EMIS)\s+(?=\S)/i, ' ')
     .replace(/\*/g, ' ')
     .replace(/(\s+\d+)+\s*$/, ' ')
     .replace(/\s+/g, ' ')

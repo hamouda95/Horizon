@@ -45,6 +45,7 @@ import {
 import type { CsvMapping, StatementPreview, StatementTransaction } from './bank-import';
 import { parseTabularTransactions, reconcileStatementBalances } from './bank-import';
 import {
+  rowLabel,
   ruleForRow,
   suggestClassification,
   suggestedCategory,
@@ -898,6 +899,8 @@ export default function HouseholdBankingPage({
             row.transactionDate,
             chosenFlow(row),
           ),
+          // Nom affiché et classé ; le libellé d'origine ci-dessus sert à reconnaître les doublons.
+          entry_label: rowLabel(row),
           source_metadata: {
             occurrence_index: Number(row.fingerprint.match(/\|occurrence:([0-9]+)$/)?.[1] || 1),
             duplicate_override: allowCrossDuplicates,
@@ -930,7 +933,7 @@ export default function HouseholdBankingPage({
         .map((row): Classified => ({
           id: row.fingerprint,
           kind: row.amountCents > 0 ? 'income' : 'expense',
-          label: row.label,
+          label: rowLabel(row),
           amount: Math.abs(row.amountCents),
           date: row.transactionDate,
           categoryId: categoryChoice[row.rowNumber],
@@ -1581,8 +1584,8 @@ export default function HouseholdBankingPage({
                               ? new Date(`${row.transactionDate}T12:00:00`).toLocaleDateString(appLocale())
                               : row.error}
                           </span>
-                          <span title={displayText(row.label)}>
-                            {row.label || '—'}
+                          <span title={displayText(rowLabel(row))}>
+                            {rowLabel(row) || '—'}
                             {row.valueDate && row.valueDate !== row.transactionDate && (
                               <small>
                                 Valeur :{' '}
