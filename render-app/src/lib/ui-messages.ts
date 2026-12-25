@@ -8358,6 +8358,188 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'This file contains {0} accounts. Export one statement per account, then import them one by one.',
     ar: 'يحتوي هذا الملف على {0} حسابات. صدّر كشفًا لكل حساب ثم استوردها واحدًا تلو الآخر.',
   },
+  'Fermer sans enregistrer ? Votre saisie sera perdue.': {
+    en: 'Close without saving? What you typed will be lost.',
+    ar: 'إغلاق دون حفظ؟ ستفقد ما أدخلته.',
+  },
+  'Vos données n’ont pas pu être chargées. Rien n’est perdu.': {
+    en: 'Your data could not be loaded. Nothing is lost.',
+    ar: 'تعذر تحميل بياناتك. لم يُفقد شيء.',
+  },
+  'Créez votre foyer pour suivre vos comptes, votre budget et vos prévisions.': {
+    en: 'Create your household to follow your accounts, budget and forecasts.',
+    ar: 'أنشئ أسرتك لمتابعة حساباتك وميزانيتك وتوقعاتك.',
+  },
+  Réessayer: {
+    en: 'Try again',
+    ar: 'إعادة المحاولة',
+  },
+  'Créer mon foyer': {
+    en: 'Create my household',
+    ar: 'إنشاء أسرتي',
+  },
+  'Vos comptes n’ont pas pu être lus : le choix du membre et les filtres par banque manquent pour le moment.':
+    {
+      en: 'Your accounts could not be read: the member choice and bank filters are missing for now.',
+      ar: 'تعذرت قراءة حساباتك: اختيار العضو والتصفية حسب البنك غير متاحين الآن.',
+    },
+  'Réglages du foyer': {
+    en: 'Household settings',
+    ar: 'إعدادات الأسرة',
+  },
+  'L’opération n’a pas été enregistrée. Vérifiez votre connexion, puis réessayez.': {
+    en: 'The operation was not saved. Check your connection, then try again.',
+    ar: 'لم تُحفظ العملية. تحقق من الاتصال ثم أعد المحاولة.',
+  },
+  'Prévu sur le mois': {
+    en: 'Planned for the month',
+    ar: 'المتوقع خلال الشهر',
+  },
+  'Dépensé sur le mois': {
+    en: 'Spent over the month',
+    ar: 'المصروف خلال الشهر',
+  },
+  'À mettre de côté : {0} par mois pendant {1} mois pour tenir l’échéance': {
+    en: 'Set aside {0} per month for {1} months to meet the deadline',
+    ar: 'ادخر {0} شهريًا لمدة {1} أشهر للوفاء بالموعد',
+  },
+  '{0} opération détectée. Vérifiez avant d’importer.': {
+    en: '{0} operation found. Check before importing.',
+    ar: 'تم العثور على {0} عملية. تحقق قبل الاستيراد.',
+  },
+  '{0} opérations détectées. Vérifiez avant d’importer.': {
+    en: '{0} operations found. Check before importing.',
+    ar: 'تم العثور على {0} عمليات. تحقق قبل الاستيراد.',
+  },
+  'La langue s’applique à l’interface et aux formats de date et de nombre. Vos libellés d’opérations restent tels quels.':
+    {
+      en: 'The language applies to the interface and to date and number formats. Your operation labels stay as they are.',
+      ar: 'تُطبق اللغة على الواجهة وتنسيقات التاريخ والأرقام. تبقى تسميات عملياتك كما هي.',
+    },
+  'Catégories avec plafond ; {0} hors plafond': {
+    en: 'Categories with a cap; {0} outside caps',
+    ar: 'الفئات ذات السقف؛ {0} خارج السقف',
+  },
+  'Catégories avec enveloppe ; {0} dépensés hors enveloppe': {
+    en: 'Categories with an envelope; {0} spent outside envelopes',
+    ar: 'الفئات ذات الظرف؛ {0} أُنفقت خارج الظروف',
+  },
+  'Plafond : {0} · hors plafond : {1}': {
+    en: 'Cap: {0} · outside caps: {1}',
+    ar: 'السقف: {0} · خارج السقف: {1}',
+  },
+  'Reprendre les plafonds de {0}': {
+    en: 'Reuse the caps of {0}',
+    ar: 'إعادة استخدام سقوف {0}',
+  },
+  'Tout replier': {
+    en: 'Collapse all',
+    ar: 'طي الكل',
+  },
+  'Sans sous-catégorie': {
+    en: 'No subcategory',
+    ar: 'بدون فئة فرعية',
+  },
+  'Objectif d’épargne': {
+    en: 'Savings goal',
+    ar: 'هدف الادخار',
+  },
+  'Cette invitation n’est plus valable. Demandez un nouveau lien.': {
+    en: 'This invitation is no longer valid. Ask for a new link.',
+    ar: 'لم تعد هذه الدعوة صالحة. اطلب رابطًا جديدًا.',
+  },
+  'Cette invitation a déjà servi. Demandez un nouveau lien.': {
+    en: 'This invitation has already been used. Ask for a new link.',
+    ar: 'استُخدمت هذه الدعوة من قبل. اطلب رابطًا جديدًا.',
+  },
+  'Ce foyer est déjà le vôtre.': {
+    en: 'This household is already yours.',
+    ar: 'هذه الأسرة أسرتك بالفعل.',
+  },
+  'Cette invitation est destinée à une autre adresse e-mail.': {
+    en: 'This invitation is for another email address.',
+    ar: 'هذه الدعوة موجهة إلى بريد إلكتروني آخر.',
+  },
+  'Trop d’invitations en attente : révoquez-en une d’abord.': {
+    en: 'Too many pending invitations: revoke one first.',
+    ar: 'عدد كبير من الدعوات المعلقة: ألغِ واحدة أولًا.',
+  },
+  'Seul le propriétaire du foyer peut faire cette action.': {
+    en: 'Only the household owner can do this.',
+    ar: 'مالك الأسرة وحده يمكنه القيام بذلك.',
+  },
+  'Seule la personne qui a ajouté ce compte peut faire cette action.': {
+    en: 'Only the person who added this account can do this.',
+    ar: 'الشخص الذي أضاف هذا الحساب وحده يمكنه القيام بذلك.',
+  },
+  'Ces comptes n’ont pas le même type ou la même devise. Corrigez-les d’abord.': {
+    en: 'These accounts differ in type or currency. Correct them first.',
+    ar: 'يختلف نوع هذه الحسابات أو عملتها. صححها أولًا.',
+  },
+  'Cette opération règle une échéance : détachez-la d’abord dans « Échéances ».': {
+    en: 'This operation settles a bill: unlink it first in “Bills”.',
+    ar: 'هذه العملية تسدد استحقاقًا: افصلها أولًا من «الاستحقاقات».',
+  },
+  'Ces deux opérations ne correspondent pas : montant, sens ou date diffèrent.': {
+    en: 'These two operations do not match: amount, direction or date differ.',
+    ar: 'لا تتطابق العمليتان: يختلف المبلغ أو الاتجاه أو التاريخ.',
+  },
+  'Certaines opérations ont été supprimées entre-temps. Actualisez la page.': {
+    en: 'Some operations were deleted in the meantime. Refresh the page.',
+    ar: 'حُذفت بعض العمليات في هذه الأثناء. حدّث الصفحة.',
+  },
+  'Cette catégorie ne convient pas à toutes les opérations choisies.': {
+    en: 'This category does not suit all the selected operations.',
+    ar: 'لا تناسب هذه الفئة كل العمليات المختارة.',
+  },
+  'Ce compte n’est pas dans la devise du foyer.': {
+    en: 'This account is not in the household currency.',
+    ar: 'هذا الحساب ليس بعملة الأسرة.',
+  },
+  'Une dette se saisit avec un solde négatif.': {
+    en: 'A debt is entered as a negative balance.',
+    ar: 'يُدخل الدين برصيد سالب.',
+  },
+  'Ce type de compte ne peut pas avoir un solde négatif.': {
+    en: 'This type of account cannot have a negative balance.',
+    ar: 'لا يمكن أن يكون رصيد هذا النوع من الحسابات سالبًا.',
+  },
+  'Confirmez d’abord votre adresse avec le lien reçu par e-mail.': {
+    en: 'First confirm your address with the link sent by email.',
+    ar: 'أكد عنوانك أولًا عبر الرابط المرسل بالبريد.',
+  },
+  'Un compte existe déjà avec cette adresse. Connectez-vous.': {
+    en: 'An account already exists with this address. Sign in.',
+    ar: 'يوجد حساب بهذا العنوان. سجّل الدخول.',
+  },
+  'Trop de tentatives. Patientez quelques minutes, puis réessayez.': {
+    en: 'Too many attempts. Wait a few minutes, then try again.',
+    ar: 'محاولات كثيرة. انتظر بضع دقائق ثم أعد المحاولة.',
+  },
+  'Ce mot de passe est trop courant. Choisissez-en un autre.': {
+    en: 'This password is too common. Choose another one.',
+    ar: 'كلمة المرور هذه شائعة جدًا. اختر غيرها.',
+  },
+  'Choisissez un mot de passe différent de l’ancien.': {
+    en: 'Choose a password different from the old one.',
+    ar: 'اختر كلمة مرور مختلفة عن السابقة.',
+  },
+  'La demande n’a pas abouti. Vérifiez votre connexion, puis réessayez.': {
+    en: 'The request did not succeed. Check your connection, then try again.',
+    ar: 'لم ينجح الطلب. تحقق من الاتصال ثم أعد المحاولة.',
+  },
+  'Connexion impossible. Vérifiez votre réseau, puis réessayez.': {
+    en: 'Could not connect. Check your network, then try again.',
+    ar: 'تعذر الاتصال. تحقق من الشبكة ثم أعد المحاولة.',
+  },
+  'Le serveur a mis trop de temps à répondre. Réessayez dans un instant.': {
+    en: 'The server took too long to answer. Try again in a moment.',
+    ar: 'استغرق الخادم وقتًا طويلًا. أعد المحاولة بعد قليل.',
+  },
+  'Votre session a expiré. Reconnectez-vous.': {
+    en: 'Your session has expired. Sign in again.',
+    ar: 'انتهت جلستك. سجّل الدخول من جديد.',
+  },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',

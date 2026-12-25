@@ -297,14 +297,14 @@
 }
 .module-table td:last-child {
   min-width: 160px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
 }
 .module-table .category-meter {
+  display: inline-block;
+  vertical-align: middle;
   width: 100px;
   height: 5px;
   margin: 0;
+  margin-inline-end: 9px;
 }
 .module-table small {
   font-size: 10px;
@@ -3594,4 +3594,19 @@ dialog.overlay::backdrop {
 html[lang='ar']
   :is(h1, h2, h3, h4, p, small, b, strong, span, label, button, a, li, td, th, summary, legend) {
   unicode-bidi: plaintext;
+}
+.tip-badge,
+.switch button {
+  color: var(--muted);
+}
+.household-composition-heading button {
+  white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .crumb {
+    display: none;
+  }
+  .projection-chart text {
+    font-size: 22px;
+  }
 }

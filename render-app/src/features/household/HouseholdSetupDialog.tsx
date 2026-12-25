@@ -221,9 +221,11 @@ export default function HouseholdSetupDialog({
           </button>
         </div>
       </details>
-      <p className="field-help">
-        Les revenus et dépenses seront saisis ou importés après la création du foyer.
-      </p>
+      {isCreating && (
+        <p className="field-help">
+          Les revenus et dépenses seront saisis ou importés après la création du foyer.
+        </p>
+      )}
       <button
         className="primary wide"
         disabled={
