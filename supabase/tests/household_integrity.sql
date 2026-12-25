@@ -16,6 +16,16 @@ begin
   select id into bank from public.bank_accounts where household_id=h and account_type='checking';select id into bank2 from public.bank_accounts where household_id=h and account_type='savings';
   select id into c1 from public.categories where household_id=h and name='Courses';select id into c2 from public.categories where household_id=h and name='Alimentation';select id into inc from public.categories where household_id=h and kind='income';
 
+  -- Un long historique avec des virements internes s'importe vite, et chaque paire est reconnue.
+  for n in 0..5 loop
+   select jsonb_agg(jsonb_build_object('fingerprint','l'||n||'-'||g,'transaction_date',current_date-400-(g%200),'label',case when g%20=0 then 'Virement interne '||n||' '||g else 'COMMERCE '||n||' '||g end,'amount_cents',case when g%20=0 then (case when n%2=0 then -1 else 1 end)*(1000*(n/2)+g) else -g end,'currency','EUR','category_id',case when g%20=0 and n%2=1 then inc else c1 end,'flow_type','standard','source_metadata',case when g%20=0 then jsonb_build_object('category_hint','Mouvements internes') else '{}'::jsonb end)) into x from generate_series(1,500) g;
+   started:=clock_timestamp();
+   if (public.import_bank_transactions(case when n%2=0 then bank else bank2 end,x)->>'imported')::int<>500 then raise exception 'Lot incomplet';end if;
+   if clock_timestamp()-started>interval '5 seconds' then raise exception 'Import avec virements trop lent : %',clock_timestamp()-started;end if;
+  end loop;
+  if (select count(*) from public.entries where household_id=h and flow_type='transfer')<>150 then raise exception 'Virements internes mal appariés : %',(select count(*) from public.entries where household_id=h and flow_type='transfer');end if;
+  delete from public.entries where household_id=h;delete from public.bank_transactions where household_id=h;
+
   -- Fusionner deux comptes garde les saisies manuelles et le solde.
   insert into public.entries(household_id,category_id,kind,label,amount_cents,entry_date,frequency,income_allocation,flow_type,account_id) values(h,c1,'expense','Marché',3000,current_date-1,'monthly','calendar','standard',a);
   perform public.merge_import_accounts(a,b);

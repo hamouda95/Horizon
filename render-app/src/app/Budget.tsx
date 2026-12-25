@@ -317,9 +317,12 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
           : 'fr';
     }),
     [multiCurrency, setMultiCurrency] = useState(user.user_metadata.multi_currency === true);
+  /** Message d'arrivée, affiché une fois le nouveau foyer chargé. */
+  const joined = useRef('');
   useEffect(() => {
     setModal('');
-    setNotice('');
+    setNotice(joined.current);
+    joined.current = '';
     corrections.dismiss();
     setAccountSnapshots([]);
   }, [home?.id]);
@@ -407,7 +410,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
         // Opening a link is not an agreement: what is typed next would go to someone else's household.
         if (
           !confirmText(
-            'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager mon foyer ».',
+            'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis le menu du foyer.',
           )
         )
           return;
@@ -417,8 +420,16 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
         if (inviteError) throw inviteError;
         const accepted = Array.isArray(data) ? data[0] : data;
         if (!accepted?.household_id) throw Error('L’invitation n’a pas pu être acceptée.');
+        // Un lien déjà utilisé, puis un départ : le serveur répond encore, mais ce compte n'est plus membre.
+        const { data: member } = await supabase
+          .from('household_members')
+          .select('household_id')
+          .eq('household_id', accepted.household_id)
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (!member) throw Error('Cette invitation a déjà servi. Demandez un nouveau lien.');
+        joined.current = `Vous avez rejoint « ${accepted.household_name} ».`;
         await load(accepted.household_id);
-        setNotice(`Vous avez rejoint « ${accepted.household_name} ».`);
       } catch (e) {
         setError(errorMessage(e, 'Invitation impossible à accepter.'));
       } finally {
@@ -496,11 +507,23 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     setSaving(true);
     try {
       const creating = createNewHousehold || !home;
+      // La liste relue à l'instant : une catégorie ajoutée ailleurs entre-temps ne doit pas être archivée.
+      const latest = { income: home?.incomeTypes || '[]', expense: home?.expenseTypes || '[]' };
+      if (!creating) {
+        const { data, error: readError } = await supabase
+          .from('categories')
+          .select('name,kind')
+          .eq('household_id', home!.id)
+          .eq('active', true);
+        if (readError) throw readError;
+        for (const kind of ['income', 'expense'] as const)
+          latest[kind] = JSON.stringify((data || []).filter((c) => c.kind === kind).map((c) => c.name));
+      }
       const { data: householdId, error: failure } = await supabase.rpc('configure_household_with_accounts', {
         p_household_id: createNewHousehold ? null : home?.id || null,
         p_name: name,
-        p_income_types: creating ? inc : mergeTypes(home!.incomeTypes, openedTypes.current.income, inc),
-        p_expense_types: creating ? exp : mergeTypes(home!.expenseTypes, openedTypes.current.expense, exp),
+        p_income_types: creating ? inc : mergeTypes(latest.income, openedTypes.current.income, inc),
+        p_expense_types: creating ? exp : mergeTypes(latest.expense, openedTypes.current.expense, exp),
         p_people: peopleDraft,
         p_accounts: startingAccountsPayload(creating ? startingAccounts : []),
         p_budget: creating ? startingBudgetPayload(setupIncome, setupExpense) : null,

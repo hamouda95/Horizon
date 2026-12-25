@@ -312,7 +312,8 @@ function App() {
   /** Leaves this device only (another button closes every session), and says so when it could not. */
   async function leave() {
     const { error } = await supabase.auth.signOut({ scope: 'local' });
-    if (error)
+    if (!error) go('login');
+    else
       window.alert(
         displayText('Déconnexion impossible pour le moment. Vérifiez votre connexion, puis réessayez.'),
       );

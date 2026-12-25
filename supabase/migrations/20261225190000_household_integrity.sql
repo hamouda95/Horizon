@@ -45,6 +45,8 @@ begin
   delete from public.bank_transactions where id=pair.source_id;
   duplicates:=duplicates+1;
  end loop;
+ -- Deux comptes peuvent porter la même référence : elle reste à l'opération du compte conservé.
+ update public.bank_transactions x set external_id=null where x.bank_account_id=s.id and x.external_id is not null and exists(select 1 from public.bank_transactions y where y.bank_account_id=t.id and y.external_id=x.external_id);
  update public.bank_transactions set bank_account_id=t.id where bank_account_id=s.id;
  get diagnostics moved=row_count;
  if s.balance_cents is not null and (t.balance_as_of is null or s.balance_as_of>t.balance_as_of) then
@@ -127,35 +129,29 @@ grant execute on function public.merge_categories(uuid,uuid,uuid,jsonb),public.m
 -- Le rapprochement automatique ne porte que sur les opérations qui arrivent. Une nature corrigée par le foyer (épargne,
 -- par exemple) n'est plus remise à « virement interne ».
 drop trigger reconcile_transfers_after_update on public.entries;
-CREATE OR REPLACE FUNCTION public.reconcile_new_bank_transfers(p_household_id uuid,p_entry_ids uuid[])
- RETURNS integer
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $function$
+-- Seuls les jours et montants des opérations arrivées sont examinés : relire tout le foyer dépassait la limite du
+-- serveur (8 secondes) sur un long historique.
+create or replace function public.reconcile_new_bank_transfers(p_household_id uuid,p_entry_ids uuid[]) returns integer language plpgsql set search_path='' as $f$
 declare changed integer;
 begin
  if current_user not in('postgres','service_role') and (auth.uid() is null or not exists(select 1 from public.household_members m where m.household_id=p_household_id and m.user_id=auth.uid())) then raise exception 'Accès au foyer requis.' using errcode='42501';end if;
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_household_id::text,1));
- with candidates as (
-  select outgoing.id as debit_id,incoming.id as credit_id,
-   count(*) over(partition by outgoing.id) as debit_matches,count(*) over(partition by incoming.id) as credit_matches
-  from public.entries outgoing
-  join public.bank_transactions debit on debit.id=outgoing.bank_transaction_id and debit.household_id=outgoing.household_id
-  join public.bank_accounts source on source.id=debit.bank_account_id
-  join public.bank_transactions credit on credit.household_id=debit.household_id and credit.transaction_date=debit.transaction_date and credit.amount_cents=-debit.amount_cents and credit.currency=debit.currency and credit.bank_account_id<>debit.bank_account_id
-  join public.bank_accounts destination on destination.id=credit.bank_account_id and destination.owner_user_id=source.owner_user_id
-  join public.entries incoming on incoming.bank_transaction_id=credit.id and incoming.household_id=credit.household_id
-  where outgoing.household_id=p_household_id and outgoing.kind='expense' and incoming.kind='income'
-   and debit.amount_cents<0 and outgoing.amount_cents=abs(debit.amount_cents) and incoming.amount_cents=credit.amount_cents
-   and outgoing.entry_date=debit.transaction_date and incoming.entry_date=credit.transaction_date
-   and outgoing.flow_type in('standard','review','savings','transfer') and incoming.flow_type in('standard','review','savings','transfer')
-   and public.is_internal_bank_transfer(debit.label,debit.source_metadata) and public.is_internal_bank_transfer(credit.label,credit.source_metadata)
+ with keys as materialized(
+  select distinct t.transaction_date,abs(t.amount_cents) amount,t.currency from public.entries e join public.bank_transactions t on t.id=e.bank_transaction_id
+  where e.id=any(p_entry_ids) and public.is_internal_bank_transfer(t.label,t.source_metadata)
+ ), tx as materialized(
+  select t.id,t.transaction_date,t.amount_cents,t.currency,t.bank_account_id,t.label,t.source_metadata from keys k cross join lateral (values(k.amount),(-k.amount)) s(v)
+  cross join lateral(select * from public.bank_transactions t where t.household_id=p_household_id and t.transaction_date=k.transaction_date and t.amount_cents=s.v and t.currency=k.currency offset 0) t
+ ), legs as materialized(
+  select e.id,t.transaction_date,t.amount_cents,t.currency,t.bank_account_id,a.owner_user_id from tx t join public.entries e on e.bank_transaction_id=t.id join public.bank_accounts a on a.id=t.bank_account_id
+  where e.flow_type in('standard','review','savings','transfer') and public.is_internal_bank_transfer(t.label,t.source_metadata)
+ ), candidates as(
+  select d.id debit_id,c.id credit_id,count(*) over(partition by d.id) debit_matches,count(*) over(partition by c.id) credit_matches
+  from legs d join legs c on c.transaction_date=d.transaction_date and c.amount_cents=-d.amount_cents and c.currency=d.currency and c.bank_account_id<>d.bank_account_id and c.owner_user_id=d.owner_user_id where d.amount_cents<0
  ), matched as(select debit_id,credit_id from candidates where debit_matches=1 and credit_matches=1 and (debit_id=any(p_entry_ids) or credit_id=any(p_entry_ids))), ids as(select debit_id id from matched union select credit_id from matched)
- update public.entries e set flow_type='transfer',income_allocation='calendar',expense_type=null
- where e.id in(select id from ids) and (e.flow_type<>'transfer' or e.income_allocation<>'calendar' or e.expense_type is not null);
+ update public.entries e set flow_type='transfer',income_allocation='calendar',expense_type=null where e.id in(select id from ids) and (e.flow_type<>'transfer' or e.income_allocation<>'calendar' or e.expense_type is not null);
  get diagnostics changed=row_count;return changed;
-end;
-$function$;
+end;$f$;
 revoke all on function public.reconcile_new_bank_transfers(uuid,uuid[]) from public,anon;
 grant execute on function public.reconcile_new_bank_transfers(uuid,uuid[]) to authenticated,service_role;
 CREATE OR REPLACE FUNCTION public.reconcile_imported_transfer_statement()

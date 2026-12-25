@@ -8317,8 +8317,8 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
   },
   'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager mon foyer ».':
     {
-      en: 'Join the household in this invitation? It is added to yours and becomes the one displayed. You can leave it from “Share my household”.',
-      ar: 'هل تريد الانضمام إلى أسرة هذه الدعوة؟ ستُضاف إلى أسرك وتصبح المعروضة. يمكنك مغادرتها من «مشاركة».',
+      en: 'Join the household in this invitation? It is added to yours and becomes the one displayed. You can leave it from the household menu.',
+      ar: 'هل تريد الانضمام إلى أسرة هذه الدعوة؟ ستُضاف إلى أسرك وتصبح المعروضة. يمكنك مغادرتها من قائمة الأسرة.',
     },
   'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.':
     {
@@ -8557,6 +8557,10 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
       en: 'You can also invite an adult to join the app from “Invite someone”. Children do not need an account.',
       ar: 'يمكنك أيضًا دعوة شخص بالغ للانضمام من «دعوة قريب». لا يحتاج الأطفال إلى حساب.',
     },
+  'Votre accès à ce foyer': {
+    en: 'Your access to this household',
+    ar: 'وصولك إلى هذه الأسرة',
+  },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',

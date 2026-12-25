@@ -143,7 +143,7 @@ export default function HouseholdSharingDialog({
   return (
     <div className="sharing-dialog">
       <span className="overline">Partage du foyer</span>
-      <h2>Inviter un proche</h2>
+      <h2>{role === 'owner' ? 'Inviter un proche' : 'Votre accès à ce foyer'}</h2>
       <p>
         Ajoutez un adulte au budget « {householdName} ». Si cette personne possède déjà un foyer, il reste
         intact : elle pourra passer de l’un à l’autre avec l’icône du foyer.

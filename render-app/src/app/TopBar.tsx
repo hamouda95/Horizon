@@ -149,14 +149,14 @@ export default function TopBar({
                 <button
                   type="button"
                   role="menuitem"
-                  disabled={!home || home.role !== 'owner'}
+                  disabled={!home}
                   onClick={() => {
                     setHouseholdOpen(false);
                     onOpen('sharing');
                   }}
                 >
                   <UserPlus size={16} />
-                  <span>Inviter un proche</span>
+                  <span>{home?.role === 'member' ? 'Quitter ce foyer' : 'Inviter un proche'}</span>
                 </button>
                 <button
                   type="button"

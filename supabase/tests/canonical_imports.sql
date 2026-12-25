@@ -15,13 +15,16 @@ begin
  perform public.import_bank_transactions(a,jsonb_set(payload,'{0,fingerprint}','"row:2026-10-30|-1250|EUR|cafe fiction|occurrence:2"'));if (select count(*) from public.entries where household_id=h)<>2 then raise exception 'Occurrence reimport duplicated';end if;
  x:=public.import_bank_transactions(b,payload);if (x->>'imported')::int<>0 then raise exception 'Cross account duplicate accepted';end if;
  x:=public.import_bank_transactions(b,jsonb_set(payload,'{0,source_metadata}','{"duplicate_override":true}'));if (x->>'imported')::int<>1 then raise exception 'Explicit cross-account override rejected';end if;
- -- La même référence sur une opération différente ne la cache pas ; un libellé trop long est coupé.
+ -- Une référence répétée ne cache aucune opération ; un libellé trop long est coupé.
  x:=public.import_bank_transactions(a,jsonb_build_array(
   jsonb_build_object('external_id','ofx-1','fingerprint','r1','transaction_date','2026-09-10','label','Reference un','amount_cents',-700,'currency','EUR','category_id',c,'flow_type','standard'),
   jsonb_build_object('external_id','ofx-1','fingerprint','r2','transaction_date','2026-09-11','label','Reference deux','amount_cents',-800,'currency','EUR','category_id',c,'flow_type','standard'),
   jsonb_build_object('external_id','ofx-1','fingerprint','r3','transaction_date','2026-09-12','label','Reference un bis','amount_cents',-700,'currency','EUR','category_id',c,'flow_type','standard'),
   jsonb_build_object('fingerprint','r4','transaction_date','2026-09-13','label',repeat('x',300),'amount_cents',-900,'currency','EUR','category_id',c,'flow_type','standard')));
- if (x->>'imported')::int<>3 then raise exception 'References hid operations: %',x;end if;
+ if (x->>'imported')::int<>4 then raise exception 'References hid operations: %',x;end if;
+ x:=public.import_bank_transactions(a,jsonb_build_array(jsonb_build_object('external_id','NCB','fingerprint','r5','transaction_date','2026-09-10','label','Kiosque','amount_cents',-250,'currency','EUR','category_id',c,'flow_type','standard')));
+ x:=public.import_bank_transactions(a,jsonb_build_array(jsonb_build_object('external_id','NCB','fingerprint','r6','transaction_date','2026-09-11','label','Parking','amount_cents',-250,'currency','EUR','category_id',c,'flow_type','standard')));
+ if (x->>'imported')::int<>1 then raise exception 'Constant reference hid an operation';end if;
  delete from public.entries where household_id=h and entry_date between '2026-09-10' and '2026-09-13';
  perform public.ensure_classification_reference(h,'[{"name":"Revenus locatifs","kind":"income","subcategories":["Loyers"]}]');perform public.ensure_classification_reference(h,'[{"name":"Revenus locatifs","kind":"income","subcategories":["Loyers"]}]');if (select count(*) from public.subcategories where household_id=h and name='Loyers')<>1 then raise exception 'Taxonomy not idempotent';end if;
  perform set_config('request.jwt.claim.sub','f3000000-0000-4000-8000-000000000002',true);

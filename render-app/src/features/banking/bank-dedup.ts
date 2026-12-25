@@ -176,6 +176,15 @@ export function alignWithKnown(
   known: KnownTransaction[],
   format: string | undefined,
 ): StatementTransaction[] {
+  // A reference without a digit (« NCB »), or repeated in the file, identifies nothing.
+  const references = new Map<string, number>();
+  for (const row of rows)
+    if (row.externalId) references.set(row.externalId, (references.get(row.externalId) || 0) + 1);
+  rows = rows.map((row) =>
+    row.externalId && (!/\d/.test(row.externalId) || references.get(row.externalId)! > 1)
+      ? { ...row, externalId: null, reference: row.reference || row.externalId }
+      : row,
+  );
   if (!known.length) return rows;
   const used = new Set<string>(),
     matched = new Map<StatementTransaction, KnownTransaction>(),
