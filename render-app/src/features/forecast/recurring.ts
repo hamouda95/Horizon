@@ -243,9 +243,9 @@ export function detectRecurring<T extends HistoryEntry>(
     for (const part of splitAccounts(all, (e) => accountId(e) || '')) {
       const before = found.length;
       // A salary and the small refunds of the same employer are two things: never one item across a gap of half.
-      for (const level of amountGroups(part, 0.5, true).flatMap(splitPauses)) {
-        const steady =
-            Math.max(...level.map((r) => r.amount)) <= Math.min(...level.map((r) => r.amount)) * 1.12,
+      const follow = (level: T[]): boolean => {
+        const amounts = level.map((r) => r.amount),
+          steady = Math.max(...amounts) <= Math.min(...amounts) * 1.12,
           whole = { spread: 2.2, dayGap: steady ? 7 : 5, dayShare: steady ? 0.7 : 0.8 };
         // An expense whose amount moves needs a longer history: three visits to a shop are not a bill.
         if (
@@ -254,8 +254,9 @@ export function detectRecurring<T extends HistoryEntry>(
             ...(steady || level[0].kind === 'income' ? { least: 3, sure: 3 } : { least: 4, sure: 5 }),
           })
         )
-          continue;
-        const often = level.length > new Set(level.map((r) => r.date.slice(0, 7))).size * 1.5;
+          return true;
+        const known = found.length,
+          often = level.length > new Set(level.map((r) => r.date.slice(0, 7))).size * 1.5;
         // Where the household also shops, only an unchanged amount on an unchanged day is a subscription.
         if (often)
           for (const rows of amountGroups(level, 0.98))
@@ -263,7 +264,15 @@ export function detectRecurring<T extends HistoryEntry>(
         else
           for (const rows of joinRaises(amountGroups(level, 0.9)))
             examine(key, rows, { spread: 1.6, dayGap: 7, dayShare: 0.7, least: 3, sure: 3 });
-      }
+        return found.length > known;
+      };
+      // A salary and the small refunds of the same employer are two things: never one item across a gap of half. A pause
+      // is only looked for when the whole history does not hold together (two missing statements are not a pause).
+      for (const level of amountGroups(part, 0.5, true))
+        if (!follow(level)) {
+          const periods = splitPauses(level);
+          if (periods.length > 1) periods.forEach(follow);
+        }
       const once = found.length === before && yearly(key, part, today);
       if (once) found.push({ ...once, account: accountId(part[0]) || '' });
     }

@@ -56,28 +56,7 @@ export function matchSaved<T extends Recurring & { personId?: string | null }>(
           same: !i.person_id || !d.personId || i.person_id === d.personId,
           gap: Math.abs(i.amount_cents - d.amount),
         }))
-        .filter((p) => p.same && (p.exact || p.gap <= d.amount * 0.25))
-        .concat(
-          // Typed by hand before the bank showed it (« Loyer 900 » for a move): the detection takes over, not a second rent.
-          items
-            .filter(
-              (i) =>
-                !i.match_key &&
-                i.status === 'active' &&
-                i.kind === d.kind &&
-                i.category_id !== null &&
-                i.category_id === d.categoryId &&
-                (!i.person_id || !d.personId || i.person_id === d.personId) &&
-                Math.abs(i.amount_cents - d.amount) <= d.amount * 0.1,
-            )
-            .map((i) => ({
-              d,
-              i,
-              exact: false,
-              same: true,
-              gap: d.amount + Math.abs(i.amount_cents - d.amount),
-            })),
-        ),
+        .filter((p) => p.same && (p.exact || p.gap <= d.amount * 0.25)),
     ),
     result = new Map<T, ForecastItem>(),
     used = new Set<string>();
@@ -272,6 +251,22 @@ export function forecastMonths(
 /** Payments of regular items that no longer weigh on this view: ended, or taken over by another member. */
 export const settledIds = (detected: Detection[], person = '') =>
   detected
-    .filter((d) => d.kind === 'expense' && !d.betweenMembers)
+    .filter((d) => d.kind === 'expense' && !d.betweenMembers && d.confidence === 'sure')
     .filter((d) => d.ended || (person && d.personId !== person))
     .flatMap((d) => d.ids);
+
+/** Item typed by hand that looks like this detected one: both stay counted, the page only says so. Guessing would erase a
+ *  second salary, a yearly tax or a future rent. */
+export const typedTwin = (item: FixedItem, fixed: FixedItem[]) =>
+  item.source !== 'detected'
+    ? undefined
+    : fixed.find(
+        (i) =>
+          i.source === 'saved' &&
+          !i.matchKey &&
+          i.kind === item.kind &&
+          i.cadence === item.cadence &&
+          i.categoryId !== null &&
+          i.categoryId === item.categoryId &&
+          Math.abs(i.amount - item.amount) <= item.amount * 0.1,
+      );

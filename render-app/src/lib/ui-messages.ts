@@ -8581,6 +8581,10 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'No balance in this file.',
     ar: 'لا يوجد رصيد في هذا الملف.',
   },
+  'Même opération que « {0} » ? Retirez l’une des deux': {
+    en: 'Same operation as “{0}”? Remove one of the two',
+    ar: 'هل هي نفس عملية «{0}»؟ احذف إحداهما',
+  },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',

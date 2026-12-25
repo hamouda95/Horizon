@@ -20,6 +20,7 @@ import {
   fixedItems,
   forecastMonths,
   settledIds,
+  typedTwin,
   usualSpending,
   type FixedItem,
   type ForecastItem,
@@ -278,6 +279,9 @@ export default function ForecastPage({
                       i.cadence === 'yearly' ? 'Une fois par an' : '',
                       i.start > first ? 'À partir de ' + monthLabel(i.start) : '',
                       i.end ? 'Jusqu’à ' + monthLabel(i.end) : '',
+                      typedTwin(i, fixed)
+                        ? `Même opération que « ${displayText(typedTwin(i, fixed)!.label)} » ? Retirez l’une des deux`
+                        : '',
                     ]
                       .filter(Boolean)
                       .map((t, n) => (

@@ -538,7 +538,12 @@ function chainedClosings(transactions: StatementTransaction[]): Map<string, numb
     if (follows(rows[i], rows[i - 1])) newestFirst++;
   }
   if (Math.max(oldestFirst, newestFirst) < rows.length - 1) return new Map();
-  const ordered = oldestFirst >= newestFirst ? rows : [...rows].reverse();
+  // Amounts that cancel out follow both ways: only the dates can tell, and on a single day nothing can.
+  const first = rows[0].transactionDate,
+    last = rows[rows.length - 1].transactionDate;
+  if (oldestFirst === newestFirst && first === last) return new Map();
+  const ascending = oldestFirst === newestFirst ? first < last : oldestFirst > newestFirst,
+    ordered = ascending ? rows : [...rows].reverse();
   return new Map(ordered.map((row) => [row.transactionDate, row.balanceCents!]));
 }
 export function reconcileStatementBalances(
