@@ -119,25 +119,50 @@ const metadata = (known: KnownTransaction, key: string) => {
   return typeof value === 'string' ? value : '';
 };
 const decode = (value: string) => value.replace(/&amp;/g, '&');
-/** Mots qui nomment le payeur ou le commerçant dans un libellé et son détail. */
-const nameWords = (label: string, detail: string) =>
-  normalizeMerchant(decode(`${label} ${detail}`))
+/** Mots qui nomment le payeur ou le commerçant, sans les références techniques d'un prélèvement. */
+const nameWords = (text: string) =>
+  normalizeMerchant(decode(text).replace(/\b(?:ECH|MDT|ID EMETTEUR|REF|REFDO)\/\S*/gi, ' '))
     .split(' ')
     .filter((word) => word.length > 1 && !isGenericMerchantKey(word));
-/** Deux exports d'une même opération : tous les mots de l'un se retrouvent dans l'autre, même coupés. */
-function sameWording(a: string[], b: string[]) {
+/** Deux exports d'une même opération : tous les mots de l'un se retrouvent dans l'autre. Un nom coupé par la banque ne
+ *  l'est qu'à la fin : deux lettres suffisent alors, si tout le reste concorde. */
+function sameWords(a: string[], b: string[]) {
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   return (
     short.length > 0 &&
-    short.every((word) =>
-      long.some(
+    short.every((word, n) => {
+      const least = n === short.length - 1 && n > 0 ? 2 : 4;
+      return long.some(
         (other) =>
           other === word ||
-          (Math.min(word.length, other.length) >= 4 && (other.startsWith(word) || word.startsWith(other))),
-      ),
-    )
+          (word.length >= least && other.startsWith(word)) ||
+          (other.length >= 4 && word.startsWith(other)),
+      );
+    })
   );
 }
+type Wording = { label: string; detail: string };
+/** Le nom peut être dans le libellé, ou dans le détail : comparer les deux façons de l'écrire. */
+const sameWording = (a: Wording, b: Wording) =>
+  [a.label, `${a.label} ${a.detail}`].some((x) =>
+    [b.label, `${b.label} ${b.detail}`].some(
+      (y) => sameWords(nameWords(x), nameWords(y)) || sameWords(nameWords(y), nameWords(x)),
+    ),
+  );
+/** Un export sans aucun nom (« VIR SEPA RECU ») face à un export qui commence pareil et nomme quelqu'un. */
+const plain = (value: string) =>
+  decode(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+const namelessTwin = (a: Wording, b: Wording) =>
+  [
+    [a, b],
+    [b, a],
+  ].some(
+    ([bare, full]) =>
+      !nameWords(`${bare.label} ${bare.detail}`).length && plain(full.label).startsWith(plain(bare.label)),
+  );
 const baseOf = (fingerprint: string) => canonicalFingerprint(fingerprint).replace(/\|occurrence:\d+$/, '');
 
 /**
@@ -154,7 +179,7 @@ export function alignWithKnown(
   if (!known.length) return rows;
   const used = new Set<string>(),
     matched = new Map<StatementTransaction, KnownTransaction>(),
-    byReference = new Map<string, KnownTransaction>(),
+    byReference = new Map<string, KnownTransaction[]>(),
     byBase = new Map<string, KnownTransaction[]>(),
     byAmount = new Map<string, KnownTransaction[]>();
   const push = (map: Map<string, KnownTransaction[]>, key: string, value: KnownTransaction) => {
@@ -163,7 +188,7 @@ export function alignWithKnown(
     else map.set(key, [value]);
   };
   for (const k of known) {
-    if (k.external_id) byReference.set(k.external_id, k);
+    if (k.external_id) push(byReference, k.external_id, k);
     push(byBase, baseOf(k.fingerprint), k);
     push(byAmount, `${k.transaction_date}|${k.amount_cents}|${k.currency}`, k);
   }
@@ -174,8 +199,16 @@ export function alignWithKnown(
   };
   const usable = rows.filter((row) => !row.error);
   for (const row of usable) {
-    const k = row.externalId ? byReference.get(row.externalId) : undefined;
-    if (k && k.amount_cents === row.amountCents) take(row, k);
+    // Some banks restart their references in every file: the amount and a close date must agree too.
+    take(
+      row,
+      (byReference.get(row.externalId || '') || []).find(
+        (k) =>
+          !used.has(k.id) &&
+          k.amount_cents === row.amountCents &&
+          Math.abs(Date.parse(k.transaction_date) - Date.parse(row.transactionDate)) <= 10 * 86400000,
+      ),
+    );
   }
   const readable = (label: string, detail: string) => decode(readableBankLabel(label, detail));
   for (const exact of [true, false])
@@ -193,23 +226,29 @@ export function alignWithKnown(
         }),
       );
     }
-  for (const row of usable) {
-    if (matched.has(row)) continue;
-    const words = nameWords(row.label, row.suggestedLabel || '');
-    take(
-      row,
-      (byAmount.get(`${row.transactionDate}|${row.amountCents}|${row.currency}`) || []).find((k) => {
-        const other = metadata(k, 'format');
-        return (
-          !used.has(k.id) &&
-          other !== '' &&
-          other !== 'unknown' &&
-          other !== format &&
-          sameWording(words, nameWords(k.label, metadata(k, 'suggested_label')))
+  const dayKey = (row: StatementTransaction) => `${row.transactionDate}|${row.amountCents}|${row.currency}`;
+  for (const nameless of [false, true])
+    for (const row of usable) {
+      if (matched.has(row)) continue;
+      const mine = { label: row.label, detail: row.suggestedLabel || '' },
+        free = (byAmount.get(dayKey(row)) || []).filter((k) => {
+          const other = metadata(k, 'format');
+          return !used.has(k.id) && other !== '' && other !== 'unknown' && other !== format;
+        }),
+        theirs = (k: KnownTransaction) => ({ label: k.label, detail: metadata(k, 'suggested_label') });
+      if (!nameless)
+        take(
+          row,
+          free.find((k) => sameWording(mine, theirs(k))),
         );
-      }),
-    );
-  }
+      // Without a name, only a day with a single operation of that amount on each side leaves no doubt.
+      else if (
+        free.length === 1 &&
+        usable.filter((x) => !matched.has(x) && dayKey(x) === dayKey(row)).length === 1 &&
+        namelessTwin(mine, theirs(free[0]))
+      )
+        take(row, free[0]);
+    }
   const numbers = new Map<string, number>();
   for (const [base, list] of byBase)
     numbers.set(

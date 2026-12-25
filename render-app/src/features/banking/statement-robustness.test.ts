@@ -131,3 +131,60 @@ it('compare des mots entiers', () => {
   expect(referenceMatch('CB LE CABINET DU COIN', 'expense')?.subcategory).not.toBe('Taxis et VTC');
   expect(referenceMatch('CB UBEREATS PARIS', 'expense')).not.toBeNull();
 });
+it('n’efface pas l’abonnement du mois quand la banque recommence ses références', () => {
+  const file = (date: string) =>
+    ofx([op('-13.99', 'PRLV SEPA STREAMING FICTIF', '', '1').replace('20261205', date)]);
+  const [row] = alignWithKnown(file('20261205').transactions, store(file('20261105')), 'ofx');
+  expect(row.transactionDate).toBe('2026-12-05');
+  expect(row.fingerprint).toContain('2026-12-05');
+});
+it('rapproche un QIF, un nom coupé et un prélèvement détaillé avec leur CSV', () => {
+  const csv = (label: string, amount: string) =>
+    parseDelimitedStatement(`Date;Libellé;Montant\n05/12/2026;${label};${amount}`, 'r.csv').transactions;
+  const same = (known: KnownTransaction[], rows: ReturnType<typeof csv>) =>
+    alignWithKnown(rows, known, 'csv')[0].fingerprint === known[0].fingerprint;
+  const qif = parseDelimitedStatement(
+    '!Type:Bank\nD05/12/2026\nT2410.00\nPVIR SEPA RECU\nM/DE SOCIETE EXEMPLE /MOTIF PAIE\n^',
+    'r.qif',
+  );
+  expect(qif.transactions[0].suggestedLabel).toContain('SOCIETE EXEMPLE');
+  expect(same(store(qif), csv('VIR SEPA RECU /DE SOCIETE EXEMPLE /MOTIF PAIE', '2410,00'))).toBe(true);
+  // Ancien import QIF, sans détail : une seule opération possible ce jour-là.
+  const bare = store(qif).map((k) => ({ ...k, source_metadata: { format: 'qif' } }));
+  expect(same(bare, csv('VIR SEPA RECU /DE SOCIETE EXEMPLE /MOTIF PAIE', '2410,00'))).toBe(true);
+  expect(
+    same(
+      store(ofx([op('-35.20', 'CARTE 04/12 SUPERMARCHE FICTIF LY')])),
+      csv('CARTE 04/12 SUPERMARCHE FICTIF LYON', '-35,20'),
+    ),
+  ).toBe(true);
+  expect(
+    same(
+      store(ofx([op('-20', 'PRLV SEPA', 'ENERGIE FICTIVE ECH/051226 ID EMETTEUR/FR00ZZZ MDT/X1')])),
+      csv('PRLV SEPA ENERGIE FICTIVE CLIENTS PARTICULIERS', '-20,00'),
+    ),
+  ).toBe(true);
+  expect(same(store(ofx([op('-20', 'CB BOULANGERIE')])), csv('CB LIBRAIRIE', '-20,00'))).toBe(false);
+});
+it('ne compte pas deux fois une commission déjà comprise dans le net', () => {
+  const { transactions } = parseDelimitedStatement(
+    'Date;Nom;Brut;Frais;Net\n05/12/2026;Client Un;100,00;-3,20;96,80\n06/12/2026;Client Deux;50,00;-1,60;48,40',
+    'r.csv',
+  );
+  expect(transactions.map((t) => t.amountCents)).toEqual([9680, 4840]);
+});
+it('accepte un relevé « caisse_epargne » pour un compte courant et garde les vrais « Total »', () => {
+  expect(detectSource('caisse_epargne_decembre.ofx')).toMatchObject({
+    type: 'checking',
+    explicitAccountType: false,
+  });
+  const { transactions } = parseDelimitedStatement(
+    'Date;Libellé;Montant\n05/12/2026;TOTAL CREDIT AGRICOLE;-10,00\n05/12/2026;TOTAL DES VOSGES;-12,5000\n05/12/2026;TOTAL DES OPERATIONS;-22,50',
+    'r.csv',
+  );
+  expect(transactions.map((t) => [t.amountCents, Boolean(t.error)])).toEqual([
+    [-1000, false],
+    [-1250, false],
+    [-2250, true],
+  ]);
+});

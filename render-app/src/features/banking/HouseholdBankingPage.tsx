@@ -936,6 +936,17 @@ export default function HouseholdBankingPage({
         duplicates += result.duplicates;
       }
       // Chaque ligne corrigée dans l'aperçu est retenue, même si elle contredit une ancienne règle.
+      const classified = (row: StatementTransaction): Classified => ({
+        id: row.fingerprint,
+        kind: row.amountCents > 0 ? 'income' : 'expense',
+        label: rowLabel(row),
+        amount: Math.abs(row.amountCents),
+        date: row.transactionDate,
+        categoryId: categoryChoice[row.rowNumber],
+        subcategoryId: subcategoryByRow.get(row.rowNumber) || null,
+        flowType: chosenFlow(row),
+        incomeAllocation: allocationFor(ruleForRow(row, merchantRules), row.transactionDate, chosenFlow(row)),
+      });
       const corrected = rows
         .filter(
           (row) =>
@@ -943,22 +954,10 @@ export default function HouseholdBankingPage({
             (subcategoryChoice[row.rowNumber] || '') !== (suggestedSubcategoryChoice[row.rowNumber] || '') ||
             chosenFlow(row) !== suggestedFlow(row),
         )
-        .map((row): Classified => ({
-          id: row.fingerprint,
-          kind: row.amountCents > 0 ? 'income' : 'expense',
-          label: rowLabel(row),
-          amount: Math.abs(row.amountCents),
-          date: row.transactionDate,
-          categoryId: categoryChoice[row.rowNumber],
-          subcategoryId: subcategoryByRow.get(row.rowNumber) || null,
-          flowType: chosenFlow(row),
-          incomeAllocation: allocationFor(
-            ruleForRow(row, merchantRules),
-            row.transactionDate,
-            chosenFlow(row),
-          ),
-        }));
-      const learnedRules = rulesFromCorrections(corrected, merchantRules, entries);
+        .map(classified);
+      // Les autres lignes du fichier comptent aussi : corriger un petit remboursement ne doit pas déclasser le salaire.
+      const history = [...entries, ...rows.map(classified)];
+      const learnedRules = rulesFromCorrections(corrected, merchantRules, history);
       if (learnedRules.length) {
         try {
           await saveRules(householdId, userId, learnedRules);

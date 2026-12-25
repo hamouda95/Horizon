@@ -50,6 +50,25 @@ const ruleFor = (e: Classified, key: string, amountCents: number | null): Mercha
       : null,
 });
 
+/** Corriger la sous-catégorie d'un salaire versé en début de mois ne fait pas oublier « compte le mois suivant », qui ne
+ *  concerne que les versements de fin de mois. */
+function keepNextMonth(
+  rule: MerchantKnowledgeRule,
+  corrected: Classified[],
+  rules: MerchantKnowledgeRule[],
+): MerchantKnowledgeRule {
+  const before = rules.find((r) => ruleKey(r) === ruleKey(rule)),
+    late = corrected.some(
+      (e) => Number(e.date.slice(8, 10)) >= 16 && matchMerchantRule(e.label, e.kind, [rule], e.amount),
+    );
+  return before?.income_allocation === 'next_month' &&
+    before.flow_type === rule.flow_type &&
+    rule.flow_type === 'standard' &&
+    !late
+    ? { ...rule, income_allocation: 'next_month' }
+    : rule;
+}
+
 /** Le foyer a déjà décidé ce classement : une de ses règles dit la même chose. */
 const confirmed = (e: Classified, rules: MerchantKnowledgeRule[]) => {
   const rule = matchMerchantRule(e.label, e.kind, rules, e.amount);
@@ -91,9 +110,20 @@ export function rulesFromCorrections(
         (kind === 'income' || h.flowType !== recent[0].flowType || confirmed(h, rules)),
     );
     const unanimous = new Set(group.map(decision)).size === 1,
-      contradicted = settled.some(
-        (h) => decision(h) !== decision(recent[0]) && !group.some((e) => closeAmounts(e.amount, h.amount)),
-      );
+      contradicted =
+        settled.some(
+          (h) => decision(h) !== decision(recent[0]) && !group.some((e) => closeAmounts(e.amount, h.amount)),
+        ) ||
+        // Une règle « salaire » du même payeur n'est pas remplacée par la règle d'un remboursement, ni l'inverse.
+        (kind === 'income' &&
+          rules.some(
+            (r) =>
+              r.kind === kind &&
+              r.merchant_key === key &&
+              !r.amount_cents &&
+              r.flow_type &&
+              r.flow_type !== recent[0].flowType,
+          ));
     if (forcedScope ? forcedScope === 'payee' && unanimous : unanimous && !contradicted) {
       learned.push(ruleFor(recent[0], key, null));
       continue;
@@ -104,20 +134,26 @@ export function rulesFromCorrections(
       if (done.some((d) => closeAmounts(d.amount, e.amount))) continue;
       done.push(e);
       if (group.some((o) => closeAmounts(o.amount, e.amount) && decision(o) !== decision(e))) continue;
-      const known = rules.find(
-        (r) =>
-          r.kind === kind &&
-          r.merchant_key === key &&
-          r.amount_cents &&
-          closeAmounts(r.amount_cents, e.amount),
-      );
-      learned.push(ruleFor(e, key, known?.amount_cents || e.amount));
+      const known = rules
+        .filter(
+          (r) =>
+            r.kind === kind &&
+            r.merchant_key === key &&
+            r.amount_cents &&
+            closeAmounts(r.amount_cents, e.amount),
+        )
+        .sort((a, b) => Math.abs(a.amount_cents! - e.amount) - Math.abs(b.amount_cents! - e.amount))[0];
+      const rule = ruleFor(e, key, known?.amount_cents || e.amount);
+      // Deux corrections proches d'une même règle ne l'écrivent qu'une fois : la plus récente.
+      if (!learned.some((l) => ruleKey(l) === ruleKey(rule))) learned.push(rule);
     }
   }
   // Une règle qui ne reconnaîtrait pas l'opération corrigée ne servirait à rien : ne pas annoncer qu'elle est retenue.
-  return learned.filter((rule) =>
-    corrected.some((e) => e.kind === rule.kind && matchMerchantRule(e.label, e.kind, [rule], e.amount)),
-  );
+  return learned
+    .filter((rule) =>
+      corrected.some((e) => e.kind === rule.kind && matchMerchantRule(e.label, e.kind, [rule], e.amount)),
+    )
+    .map((rule) => keepNextMonth(rule, corrected, rules));
 }
 
 /**

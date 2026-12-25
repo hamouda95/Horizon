@@ -161,12 +161,15 @@ const extraColumn = (headers: string[], words: RegExp) => {
 };
 const extraColumns = (headers: string[]) => ({
   state: extraColumn(headers, /^(state|status|statut|etat)$/),
-  fee: extraColumn(headers, /^(fee|fees|frais|commission)$/),
+  // A « net » amount already includes the fee.
+  fee: headers.some((header) => /^(net|montant net|net amount)$/.test(normalize(header)))
+    ? ''
+    : extraColumn(headers, /^(fee|fees|frais|commission)$/),
   direction: extraColumn(headers, /^(sens|direction|debit credit|credit debit|d c|dc|type mouvement)$/),
 });
 /** A balance or a total printed among the operations. « SOLDE TOUT COMPTE » is a real payment. */
 const isSummaryLine = (label: string) =>
-  /^(?:(?:ancien|nouveau) solde\b|solde(?:$| (?:crediteur|debiteur|precedent|initial|final|comptable|au|en)\b)|total (?:des|du|general|debits?|credits?|mouvements|operations)\b)/.test(
+  /^(?:(?:ancien|nouveau) solde\b|solde(?:$| (?:crediteur|debiteur|precedent|initial|final|comptable|au|en)\b)|total (?:(?:des|du) )?(?:operations|mouvements|debits?|credits?|general|mois|releve|periode)(?: \d.*| eur| euros| du mois| de la periode)?$)/.test(
     normalize(label),
   );
 const maxLabel = 240;
@@ -403,13 +406,14 @@ function parseMoney(value: string): number | null {
   else if (lastComma >= 0 || lastDot >= 0) {
     const separator = lastComma >= 0 ? ',' : '.';
     const digits = raw.length - raw.lastIndexOf(separator) - 1;
-    if (digits === 1 || digits === 2) decimal = separator;
+    // Three digits after a lone separator are thousands; any other count is a decimal part.
+    if (digits !== 3 && raw.indexOf(separator) === raw.lastIndexOf(separator)) decimal = separator;
   }
   if (decimal) {
     const split = raw.lastIndexOf(decimal);
     raw = raw.slice(0, split).replace(/[.,]/g, '') + '.' + raw.slice(split + 1).replace(/[.,]/g, '');
   } else raw = raw.replace(/[.,]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
+  if (!/^\d+(\.\d*)?$/.test(raw)) return null;
   const amount = Number(raw);
   if (!Number.isFinite(amount) || amount > 100000000000) return null;
   return sign * Math.round(amount * 100);
@@ -985,10 +989,10 @@ function parseCamtStatement(text: string, defaultCurrency = appCurrency()): Stat
     const valueDate = parseDate(valueDateValue) || parseDateOfx(valueDateValue);
     const details = xmlBlock(entry, 'NtryDtls') || entry;
     const remittance = xmlBlocks(details, 'Ustrd').map(decodeXml).filter(Boolean);
-    const relatedName =
-      xmlBlocks(details, 'RltdPties')
-        .map((block) => xmlText(block, 'Nm'))
-        .find(Boolean) || '';
+    // The other side of the operation: the creditor of a debit, the debtor of a credit.
+    const parties = xmlBlock(details, 'RltdPties'),
+      relatedName =
+        xmlText(xmlBlock(parties, direction === 'DBIT' ? 'Cdtr' : 'Dbtr'), 'Nm') || xmlText(parties, 'Nm');
     const label = (
       xmlText(entry, 'AddtlNtryInf') ||
       remittance.join(' · ') ||
@@ -996,7 +1000,8 @@ function parseCamtStatement(text: string, defaultCurrency = appCurrency()): Stat
       'Opération bancaire'
     ).slice(0, maxLabel);
     // NtryRef often restarts at 1 in each statement: only the bank's own reference identifies an operation.
-    const externalId = xmlText(entry, 'AcctSvcrRef') || null,
+    const serviceReference = xmlText(entry, 'AcctSvcrRef'),
+      externalId = /^(?:nonref|notprovided)?$/i.test(serviceReference) ? null : serviceReference,
       reference = xmlText(entry, 'NtryRef') || null;
     const error = !date
       ? 'Date illisible'
@@ -1161,6 +1166,8 @@ export function parseDelimitedStatement(
         transactionDate,
         valueDate: null,
         label,
+        // Le mémo porte souvent le vrai payeur d'un « VIR SEPA RECU ».
+        suggestedLabel: record.P && record.M !== record.P ? (record.M || '').trim() : '',
         categoryHint,
         parentCategoryHint,
         amountCents: amount || 0,

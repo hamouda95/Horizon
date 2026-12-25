@@ -70,8 +70,10 @@ export function normalizeMerchant(value: string): string {
       .replace(/[^a-z0-9]+/g, ' ')
       .trim()
       .split(/\s+/)
-      // Numbers and masked card numbers (X1234, 4974XXXX0000) change from one card to the next.
-      .filter((token) => token && !ignored.has(token) && !/^(?:x+\d{2,}|\d+x+\d*|\d+)$/.test(token))
+      // Numbers, references and masked card numbers (X1234, 4974XXXX0000) change from one operation to the next.
+      .filter(
+        (token) => token && !ignored.has(token) && !/^(?:x+\d{2,}|\d+x+\d*|\d+)$|(?:\D*\d){6}/.test(token),
+      )
       .join(' ')
   );
 }
@@ -82,6 +84,24 @@ const genericTokens = new Set([
   'facture',
   'remboursement',
   'paiemen',
+  'cheque',
+  'cheques',
+  'chq',
+  'en',
+  'votre',
+  'faveur',
+  'europeen',
+  'logitel',
+  'pour',
+  'psc',
+  'permanent',
+  'web',
+  'ech',
+  'echeance',
+  'numero',
+  'id',
+  'motif',
+  'ref',
   'cpte',
   'cpt',
   'inst',
@@ -115,7 +135,7 @@ const genericTokens = new Set([
 ]);
 /** Articles et civilités : utiles dans un nom, mais jamais suffisants pour le reconnaître. */
 const fillers = new Set(
-  'le la les l un une au aux chez m mr mme mlle monsieur madame mademoiselle'.split(' '),
+  'le la les l un une au aux chez m mr mme mlle monsieur madame mademoiselle abonnement'.split(' '),
 );
 export function isGenericMerchantKey(key: string): boolean {
   const tokens = key.split(' ').filter(Boolean);
@@ -143,6 +163,9 @@ const withoutLead = (tokens: string[]) => {
 /** Expression présente mot pour mot. Un nom très court (« free », « bp ») doit ouvrir le libellé : « duty free » est autre chose. */
 function exactTokenPhrase(label: string, phrase: string): boolean {
   const text = normalizeMerchant(counterpartyPart(label));
+  // Une règle apprise autrefois peut encore contenir un numéro de carte, que le libellé nettoyé n'a plus.
+  phrase = normalizeMerchant(phrase);
+  if (!phrase) return false;
   if (phrase.length <= 4) return `${withoutLead(text.split(' ')).join(' ')} `.startsWith(`${phrase} `);
   return ` ${text} `.includes(` ${phrase} `);
 }

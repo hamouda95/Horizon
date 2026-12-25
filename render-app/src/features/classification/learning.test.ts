@@ -164,3 +164,46 @@ it('retient un nom qui ne vaut que pour ce commerçant', () => {
   expect(matchMerchantRule('CB DUTY FREE PARIS', 'expense', free, 2000)).toBeNull();
   expect(matchMerchantRule('PRLV SEPA FREE MOBILE', 'expense', free, 2000)).not.toBeNull();
 });
+
+it('corriger un petit remboursement ne déclasse pas le salaire du même employeur', () => {
+  const refund = op('VIR SEPA EMPLOYEUR FICTIF', 10800, {
+      kind: 'income',
+      flowType: 'refund',
+      categoryId: 'remb',
+    }),
+    salary = op('VIR SEPA EMPLOYEUR FICTIF', 241000, { kind: 'income', categoryId: 'salaire' });
+  // Salaire présent seulement dans le même fichier.
+  expect(rulesFromCorrections([refund], [], [salary])[0].amount_cents).toBe(10800);
+  // Aucun salaire passé, mais une règle générale « salaire, mois suivant » existe déjà.
+  const [general] = rulesFromCorrections(
+    [{ ...salary, date: '2026-11-28', incomeAllocation: 'next_month' }],
+    [],
+    [],
+  );
+  expect(rulesFromCorrections([refund], [general], [])[0].amount_cents).toBe(10800);
+  // Reclasser un salaire versé en début de mois garde « mois suivant » pour les autres.
+  expect(
+    rulesFromCorrections([{ ...salary, date: '2026-12-04', subcategoryId: 'net' }], [general], [])[0],
+  ).toMatchObject({ subcategory_id: 'net', income_allocation: 'next_month' });
+});
+it('garde les anciennes règles et n’apprend pas les mots de la banque', () => {
+  const old = (merchant_key: string) => ({
+    merchant_key,
+    merchant_label: merchant_key,
+    kind: 'expense' as const,
+    category_id: 'c',
+    subcategory_id: null,
+    sample_count: 1,
+  });
+  const hit = (key: string, label: string) => Boolean(matchMerchantRule(label, 'expense', [old(key)], 100));
+  expect(hit('par x1234 supermarche', 'PAIEMENT PAR CARTE X1234 SUPERMARCHE LYON')).toBe(true);
+  expect(hit('sfr', 'PRELEVEMENT EUROPEEN 1234567890 DE: SFR ID: FR00')).toBe(true);
+  expect(hit('sfr', 'ABONNEMENT SFR')).toBe(true);
+  expect(hit('facture bouygues fibre', 'FACTURE BOUYGUES FIBRE')).toBe(true);
+  const learn = (label: string) =>
+    rulesFromCorrections([op(label, 2000, { categoryId: 'x' })], [], [])[0]?.merchant_key;
+  expect(learn('CHEQUE 1234567')).toBeUndefined();
+  expect(learn('VIREMENT EN VOTRE FAVEUR DE SOCIETE EXEMPLE')).toBe('societe exemple');
+  expect(learn('VIR EUROPEEN EMIS LOGITEL POUR: M DUPONT')).toBe('dupont');
+  expect(learn('VIR RECU 9900000000000S DE: SOCIETE EXEMPLE')).toBe('societe exemple');
+});

@@ -39,7 +39,7 @@ function headerKey(value: string) {
     .trim();
 }
 function hasSavingsSignal(value: string) {
-  const key = headerKey(value).replace(/caisse d epargne/g, '');
+  const key = headerKey(value).replace(/caisses? (?:d )?epargne/g, ' ');
   return /\b(livret|epargne|savings|compte epargne)\b/.test(key);
 }
 /** Banque et type de compte d'un relevé, d'après son nom de fichier puis son contenu. */
