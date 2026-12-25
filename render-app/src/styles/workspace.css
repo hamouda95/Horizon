@@ -3520,6 +3520,17 @@ button.simple-main:hover {
   color: var(--ink);
   box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
 }
+/* Réussite dont la place est hors de l'écran (lib/reveal-errors.ts). */
+.notice-floating {
+  position: fixed;
+  z-index: 45;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 24px));
+  margin: 0;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+}
 .lesson-toast p {
   margin: 4px 0 10px;
 }

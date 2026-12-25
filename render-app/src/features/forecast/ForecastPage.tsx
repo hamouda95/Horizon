@@ -158,10 +158,11 @@ export default function ForecastPage({
       d.kind === 'expense' &&
       d.cadence === 'monthly' &&
       d.months >= 3 &&
-      d.lastDate >= shiftMonth(current, -3) &&
       (person ? d.personId === person : !d.betweenMembers),
   );
   const { kept, gone } = splitStopped(stopped, detected, items, first),
+    // Old news after three months, whereas a confirmed one is a wrong figure for as long as it counts.
+    recentlyGone = gone.filter((d) => d.lastDate >= shiftMonth(current, -3)),
     names = (rows: typeof stopped) =>
       rows.map((d) => `${displayText(d.label)} (${exact(d.amount)})`).join(', ');
   const categoryName = (id: string | null) => displayText(categories.find((c) => c.id === id)?.name || '');
@@ -410,12 +411,12 @@ export default function ForecastPage({
               </div>
             </div>
           )}
-          {gone.length > 0 && (
+          {recentlyGone.length > 0 && (
             <div className="review-hint" role="note">
               <div>
                 <b>Dépenses arrêtées récemment</b>
                 <small>
-                  <span>Elles ne comptent plus dans les prévisions :</span> {names(gone)}
+                  <span>Elles ne comptent plus dans les prévisions :</span> {names(recentlyGone)}
                 </small>
               </div>
             </div>

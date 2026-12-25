@@ -166,7 +166,11 @@ export default function AiCategorizationPanel({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       <div className="selection-toolbar">
         <span>
           {candidates.length

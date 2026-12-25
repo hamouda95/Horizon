@@ -75,7 +75,11 @@ export default function RecurringBudgetPlanner({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       <form
         className="recurring-budget-form"
         onSubmit={(e) => {

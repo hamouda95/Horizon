@@ -123,7 +123,11 @@ export default function BankDuplicateReview({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       {groups.length > 0 && (
         <>
           <button

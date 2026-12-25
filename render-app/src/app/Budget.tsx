@@ -40,7 +40,7 @@ import { translateScreen } from '../lib/dom-translation';
 import { loanPosition } from '../lib/finance-engine';
 import { setUiLanguage, translateUi } from '../lib/i18n';
 import { personalEntries } from '../lib/person-view';
-import { revealErrors } from '../lib/reveal-errors';
+import { forgetGesture, revealErrors } from '../lib/reveal-errors';
 import { displayText, plural } from '../lib/text';
 import BudgetNotifications from './BudgetNotifications';
 import HouseholdGate from './HouseholdGate';
@@ -258,6 +258,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     }
     routeStarted.current = true;
     window.scrollTo({ top: 0, behavior: 'auto' });
+    forgetGesture();
   }, [tab]);
   const categoryBudgets = useCategoryBudgets(home?.id || '', refreshVersion, month);
   const [duplicateState, setDuplicateState] = useState({ householdId: '', count: 0, error: '' });

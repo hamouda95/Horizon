@@ -245,7 +245,11 @@ export default function ClassificationReferenceManager({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();

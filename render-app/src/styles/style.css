@@ -6048,6 +6048,7 @@ main,
   min-width: 0;
 }
 .starting-account input,
+.bulk-actions .category-picker-field input,
 .bulk-actions select {
   width: 100%;
   min-width: 0;
