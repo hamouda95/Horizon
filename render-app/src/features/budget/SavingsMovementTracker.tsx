@@ -9,6 +9,8 @@ import { collectPages } from '../../lib/pagination';
 import { parseEuroCents } from '../../lib/money';
 import { supabase } from '../../lib/client';
 
+// Versements et retraits d'épargne saisis à la main, rattachables à un objectif.
+
 type Movement = Pick<
   Tables<'savings_movements'>,
   'id' | 'goal_id' | 'movement_type' | 'amount_cents' | 'movement_date' | 'note'
@@ -99,16 +101,14 @@ export default function SavingsMovementTracker({
     setSaving(true);
     setError('');
     setNotice('');
-    const { error: insertError } = await supabase
-      .from('savings_movements')
-      .insert({
-        household_id: householdId,
-        goal_id: goalId || null,
-        movement_type: type,
-        amount_cents: cents,
-        movement_date: date,
-        note: note.trim() || null,
-      });
+    const { error: insertError } = await supabase.from('savings_movements').insert({
+      household_id: householdId,
+      goal_id: goalId || null,
+      movement_type: type,
+      amount_cents: cents,
+      movement_date: date,
+      note: note.trim() || null,
+    });
     if (insertError) setError(insertError.message);
     else {
       setAmount('');

@@ -1,14 +1,16 @@
-import { appCurrency } from '../../lib/currency';
 import { Pencil } from 'lucide-react';
-import CategoryBudgetEditor from '../budget/CategoryBudgetEditor';
-import { displayText } from '../../lib/text';
 import { useState } from 'react';
-import { financialPeriod } from '../../lib/finance-engine';
 import type { Entry } from '../../hooks/household-data';
 import type { CategoryBudget } from '../../hooks/useCategoryBudgets';
-import { categoryBudgetProgress, budgetPercentLabel } from './overview-metrics';
-import { budgetMonth } from '../../lib/period';
+import { appCurrency } from '../../lib/currency';
+import { financialPeriod } from '../../lib/finance-engine';
 import { appLocale } from '../../lib/locale';
+import { displayText } from '../../lib/text';
+import CategoryBudgetEditor from '../budget/CategoryBudgetEditor';
+import { budgetPercentLabel, categoryBudgetProgress } from './overview-metrics';
+
+// Plafonds et dépenses par catégorie dans la vue d'ensemble.
+
 export type BudgetCategory = { id: string; name: string; kind: string; active: boolean };
 export function categorySpending(entries: Entry[], categoryId: string, month: string, today: string) {
   return financialPeriod(entries, month, today).byCategory.get(categoryId) || 0;

@@ -11,6 +11,8 @@ import { collectPages } from '../../lib/pagination';
 import { parseEuroCents } from '../../lib/money';
 import { supabase } from '../../lib/client';
 
+// Page « Objectifs » : montant visé, progression et effort mensuel nécessaire.
+
 type Goal = Pick<
   Tables<'household_savings_goals'>,
   'id' | 'title' | 'target_cents' | 'target_date' | 'created_at'

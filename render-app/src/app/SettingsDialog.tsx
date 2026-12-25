@@ -4,6 +4,8 @@ import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { supabase } from '../lib/client';
 import { mainCurrencies } from '../lib/currency';
 
+// Préférences du compte (thème, langue) et devise principale du foyer, réservée au propriétaire.
+
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type LanguagePreference = 'fr' | 'en' | 'ar';
 const languages: { id: LanguagePreference; label: string; native: string; dir: 'ltr' | 'rtl' }[] = [

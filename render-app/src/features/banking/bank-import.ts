@@ -5,6 +5,9 @@ import { strFromU8, unzipSync } from 'fflate';
 import { guessHeaderRoles, type ColumnRole } from './column-roles';
 import { hasNoCounterparty } from '../classification/merchant-knowledge';
 
+// Lecture des relevés CSV, Excel, OFX, QIF et XML : colonnes, dates, montants, soldes, et nature probable.
+// Chaque ligne reçoit une empreinte stable, qui empêche de l'importer deux fois.
+
 export type CsvMapping = {
   date: string;
   label: string;

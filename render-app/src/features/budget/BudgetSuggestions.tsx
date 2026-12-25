@@ -6,6 +6,8 @@ import { appLocale } from '../../lib/locale';
 import { displayText, plural } from '../../lib/text';
 import type { CategorySuggestion } from './budget-suggestions';
 
+// Plafonds proposés par catégorie d'après les dépenses récentes, à accepter ou ajuster.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 type Budget = { category_id: string; month: string; amount_cents: number };
 const money = (cents: number) =>

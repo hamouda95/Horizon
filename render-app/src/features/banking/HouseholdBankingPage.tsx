@@ -1,54 +1,60 @@
+import { CheckCircle2, FileUp } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import InfoTip from '../../components/InfoTip';
+import { MetricStrip, ModuleDrawer, ModuleHeader, ModuleTabs } from '../../components/ModuleUI';
+import type { Entry, HouseholdPerson } from '../../hooks/household-data';
+import { supabase } from '../../lib/client';
 import { appCurrency, mainCurrencies } from '../../lib/currency';
-import { bankName } from './account-organization';
-import AccountDestination from './AccountDestination';
-import { archiveStatements, readStatementFile, type ArchiveStatement } from './statement-files';
-import { startingAccountsPayload } from './StartingAccountsEditor';
+import type { Tables } from '../../lib/database.types';
+import { localToday } from '../../lib/dates';
+import type { FlowType } from '../../lib/flow';
+import { appLocale } from '../../lib/locale';
+import { parseEuroCents } from '../../lib/money';
+import { collectPages } from '../../lib/pagination';
 import { displayText, plural } from '../../lib/text';
-import { ModuleDrawer, ModuleHeader, MetricStrip, ModuleTabs } from '../../components/ModuleUI';
-import { currentWealth } from '../overview/overview-metrics';
-import BankDuplicateReview from './BankDuplicateReview';
 import ClassificationReferenceManager from '../classification/ClassificationReferenceManager';
-import { referenceMatch, referenceTaxonomy } from '../classification/classification-reference';
-import OperationsPage from '../operations/OperationsPage';
-import { accountTypes, accountTypeName } from './account-types';
 import ClassificationReview from '../classification/ClassificationReview';
-import { keywordCategory, confirmedCounterpartyFlow } from '../classification/bank-classification';
-import { isMemberTransfer } from '../classification/member-transfer';
+import { referenceTaxonomy } from '../classification/classification-reference';
+import {
+  allocationFor,
+  outdatedRules,
+  rulesFromCorrections,
+  type Classified,
+} from '../classification/learning';
+import { createHouseholdClassifier } from '../classification/local-classifier';
+import type { MerchantKnowledgeRule } from '../classification/merchant-knowledge';
+import { deleteRules, loadRules, saveRules } from '../classification/rule-store';
+import OperationsPage from '../operations/OperationsPage';
+import { currentWealth } from '../overview/overview-metrics';
+import AccountConsolidation from './AccountConsolidation';
+import AccountDestination from './AccountDestination';
 import BankAccountManager from './BankAccountManager';
+import BankDataCleanup from './BankDataCleanup';
+import BankDuplicateReview from './BankDuplicateReview';
+import MerchantKnowledgeImport from './MerchantKnowledgeImport';
+import { startingAccountsPayload } from './StartingAccountsEditor';
+import { bankName } from './account-organization';
+import { accountTypeName, accountTypes } from './account-types';
 import { currentBalance } from './balance-check';
 import {
   canonicalFingerprint,
-  userFingerprints,
   overlappingAccount,
   repeatedUserOperations,
+  userFingerprints,
 } from './bank-dedup';
-import { appLocale } from '../../lib/locale';
-import { useEffect, useMemo, useState } from 'react';
-import { parseEuroCents } from '../../lib/money';
-import { ArrowDownLeft, ArrowUpRight, Building2, CheckCircle2, FileUp, Trash2 } from 'lucide-react';
-import type { Tables } from '../../lib/database.types';
-import type { Entry, HouseholdPerson } from '../../hooks/household-data';
-import type { FlowType } from '../../lib/flow';
-import { createHouseholdClassifier } from '../classification/local-classifier';
-import type { HouseholdClassifier } from '../classification/local-classifier';
-import { collectPages } from '../../lib/pagination';
-import {
-  decodeStatementText,
-  parseCsvTable,
-  parseTabularTransactions,
-  reconcileStatementBalances,
-  inferStatementFlowType,
-} from './bank-import';
 import type { CsvMapping, StatementPreview, StatementTransaction } from './bank-import';
+import { parseTabularTransactions, reconcileStatementBalances } from './bank-import';
 import {
-  cardMerchantKey,
-  matchMerchantRule,
-  normalizeMerchant,
-  transactionMerchantKey,
-} from '../classification/merchant-knowledge';
-import type { MerchantKnowledgeRule } from '../classification/merchant-knowledge';
-import { supabase } from '../../lib/client';
+  ruleForRow,
+  suggestClassification,
+  suggestedCategory,
+  suggestedStatementFlowType,
+} from './statement-classification';
+import { archiveStatements, readStatementFile, type ArchiveStatement } from './statement-files';
+import { detectSource, matchExistingAccount } from './statement-source';
+
+// Page « Comptes et avoirs » : comptes, import d'un relevé (lecture, aperçu, corrections, validation) et réglages.
+// La lecture des fichiers est dans bank-import.ts, le classement proposé dans statement-classification.ts.
 
 type Category = Pick<Tables<'categories'>, 'id' | 'name' | 'kind' | 'active'>;
 type Subcategory = Pick<Tables<'subcategories'>, 'id' | 'name' | 'category_id' | 'active'>;
@@ -83,20 +89,6 @@ type BankTransaction = Pick<
   | 'occurrence_index'
   | 'source_metadata'
 >;
-type MerchantRule = Omit<
-  Pick<
-    Tables<'household_merchant_rules'>,
-    | 'merchant_key'
-    | 'merchant_label'
-    | 'kind'
-    | 'category_id'
-    | 'subcategory_id'
-    | 'sample_count'
-    | 'flow_type'
-  >,
-  'kind' | 'flow_type'
-> & { kind: 'income' | 'expense'; flow_type: FlowType | null };
-type MerchantTrainingRow = { merchant: string; category: string; subcategory: string };
 const fmt = (cents: number, currency = appCurrency()) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency, maximumFractionDigits: 2 }).format(
     cents / 100,
@@ -108,390 +100,6 @@ const normalize = (s: string) =>
     .toLowerCase();
 const typeName = accountTypeName;
 const fileSize = 10 * 1024 * 1024;
-type DetectedSource = {
-  name: string;
-  type: 'checking' | 'savings' | 'cash' | 'crypto' | 'investment' | 'credit' | 'other';
-  explicitAccountType: boolean;
-};
-const knownBankSources: [
-  RegExp,
-  string,
-  'checking' | 'savings' | 'cash' | 'crypto' | 'investment' | 'credit' | 'other',
-][] = [
-  [/bourso|boursorama/, 'BoursoBank', 'checking'],
-  [/revolut/, 'Revolut', 'checking'],
-  [/credit.?agricole/, 'Crédit Agricole', 'checking'],
-  [/banque.?postale/, 'La Banque Postale', 'checking'],
-  [/fortuneo/, 'Fortuneo', 'checking'],
-  [/bnp|paribas/, 'BNP Paribas', 'checking'],
-  [/societe.?generale|\bsg\b/, 'Société Générale', 'checking'],
-  [/caisse(?: d)?.?epargne/, 'Caisse d’Épargne', 'checking'],
-  [/hello.?bank/, 'Hello bank!', 'checking'],
-  [/\blcl\b/, 'LCL', 'checking'],
-  [/\bn26\b/, 'N26', 'checking'],
-  [/\bwise\b/, 'Wise', 'checking'],
-  [/binance|coinbase|crypto/, 'Crypto', 'crypto'],
-];
-function headerKey(value: string) {
-  return normalize(value)
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-function hasSavingsSignal(value: string) {
-  const key = headerKey(value).replace(/caisse d epargne/g, '');
-  return /\b(livret|epargne|savings|compte epargne)\b/.test(key);
-}
-function detectSource(filename: string, statement?: StatementPreview): DetectedSource {
-  if (statement?.assetValuation)
-    return { name: statement.assetValuation.source, type: 'investment', explicitAccountType: true };
-  const filenameKey = normalize(filename),
-    headers = statement?.headers || [],
-    records = statement?.records || [];
-  const accountNameIndex = headers.findIndex((header) =>
-    /^(libelle compte|nom compte|account name|account label|bank name|banque)$/.test(headerKey(header)),
-  );
-  const accountNames =
-    accountNameIndex < 0 ? [] : records.map((row) => (row[accountNameIndex] || '').trim()).filter(Boolean);
-  const accountNameCounts = new Map<string, number>();
-  let accountName = '',
-    accountNameCount = 0;
-  for (const value of accountNames) {
-    const count = (accountNameCounts.get(value) || 0) + 1;
-    accountNameCounts.set(value, count);
-    if (count > accountNameCount) {
-      accountName = value;
-      accountNameCount = count;
-    }
-  }
-  const filenameBank = knownBankSources.find(([pattern]) => pattern.test(filenameKey));
-  const contentBank = knownBankSources.find(([pattern]) => pattern.test(normalize(accountName)));
-  const bankMatch = filenameBank || contentBank;
-  const detectedName =
-    bankMatch?.[1] ||
-    accountName ||
-    filename
-      .replace(/\.(csv|tsv|txt|xlsx|xml|ofx|qfx|qif)$/i, '')
-      .replace(/[_-]+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim() ||
-    'Relevé importé';
-  const descriptor = normalize([filename, accountName].join(' '));
-  const filenameHasSavings = hasSavingsSignal(filename);
-  const accountHasSavings = hasSavingsSignal(accountName);
-  const accountHasChecking = /\b(compte courant|checking)\b/.test(headerKey(accountName));
-  const labelColumn = statement?.mapping.label;
-  const labels = labelColumn
-    ? records
-        .slice(0, 2000)
-        .map((row) => row[Number(labelColumn)] || '')
-        .join(' ')
-    : '';
-  const hasCardActivity = /\b(carte|cb|paiement carte)\b/.test(normalize(labels));
-  const hasSavingsActivity = hasSavingsSignal(labels);
-  let type: DetectedSource['type'] = bankMatch?.[2] || 'checking';
-  let explicitAccountType = filenameHasSavings || accountHasSavings || accountHasChecking;
-  if (filenameHasSavings || accountHasSavings) type = 'savings';
-  else if (accountHasChecking || hasCardActivity) {
-    type = 'checking';
-    explicitAccountType = true;
-  } else if (hasSavingsActivity) {
-    type = 'savings';
-    explicitAccountType = true;
-  } else if (/\b(cash|especes)\b/.test(descriptor)) type = 'cash';
-  return { name: detectedName, type, explicitAccountType };
-}
-function sameDetectedBank(account: Account, detected: DetectedSource) {
-  const accountSource = detectSource(account.source_name || account.name);
-  return (
-    accountSource.name === detected.name &&
-    (!detected.explicitAccountType || account.account_type === detected.type)
-  );
-}
-function matchExistingAccount(
-  accounts: Account[],
-  detected: DetectedSource,
-  statementRows: StatementTransaction[],
-  existingRows: BankTransaction[],
-) {
-  const candidates = accounts.filter((account) => sameDetectedBank(account, detected));
-  if (candidates.length === 1) return candidates[0] || null;
-  if (!candidates.length) return null;
-  const fingerprints = new Set(statementRows.map((row) => row.fingerprint));
-  const ranked = candidates
-    .map((account) => ({
-      account,
-      overlap: existingRows.reduce(
-        (count, row) =>
-          count + (row.bank_account_id === account.id && fingerprints.has(row.fingerprint) ? 1 : 0),
-        0,
-      ),
-    }))
-    .sort((a, b) => b.overlap - a.overlap);
-  return ranked[0].overlap > 0 && ranked[0].overlap > (ranked[1]?.overlap || 0) ? ranked[0].account : null;
-}
-function suggestedCategory(
-  label: string,
-  kind: 'income' | 'expense',
-  categories: Category[],
-  classifier: HouseholdClassifier,
-) {
-  const learned = classifier(label, kind);
-  if (learned) return learned.categoryId;
-  const text = normalize(label);
-  const rules: Record<string, RegExp[]> = {
-    Courses: [/supermarche|market|epicerie|carrefour|auchan|lidl|aldi|intermarche|courses|alimentation/],
-    Transport: [/sncf|ratp|metro|bus|essence|carburant|uber|bolt|parking|transport|auto|moto|voyage/],
-    Logement: [/loyer|rent|immobilier|syndic|foncier|logement/],
-    Factures: [/electricite|edf|engie|\beau\b|internet|telephone|orange|free mobile|assurance|abonnement/],
-    Santé: [/pharmacie|medical|sante|medecin|dentiste/],
-    Loisirs: [/restaurant|cinema|streaming|loisir|spotify|netflix|culture|sortie/],
-    Salaire: [/salaire|payroll|virement employeur|remuneration/],
-  };
-  const options = categories.filter((category) => category.active && category.kind === kind);
-  for (const category of options)
-    if ((rules[category.name] || []).some((pattern) => pattern.test(text))) return category.id;
-  return (
-    options.find(
-      (category) => normalize(category.name) === (kind === 'expense' ? 'autres depenses' : 'autres revenus'),
-    )?.id ||
-    options[0]?.id ||
-    ''
-  );
-}
-const bankCategoryAliases: Record<string, Record<string, string[]>> = {
-  expense: {
-    'vie quotidienne': ['courses', 'alimentation'],
-    'loisirs et sorties': ['loisirs'],
-    'auto moto': ['transport'],
-    'voyages transports': ['transport'],
-    'abonnements telephonie': ['factures'],
-    'services financiers professionnels': ['autres depenses'],
-    'virements emis': ['autres depenses'],
-    'mouvements internes debiteurs': ['autres depenses'],
-    'non categorise': ['autres depenses'],
-  },
-  income: {
-    'virements recus': ['autres revenus'],
-    'mouvements internes crediteurs': ['autres revenus'],
-    remboursements: ['autres revenus'],
-    'non categorise': ['autres revenus'],
-  },
-};
-function suggestedStatementFlowType(
-  row: StatementTransaction,
-  kind: 'income' | 'expense',
-  rules: MerchantKnowledgeRule[],
-  accountType: Account['account_type'] | undefined,
-  people: HouseholdPerson[],
-): FlowType {
-  const inferred = inferStatementFlowType(row, accountType);
-  if (inferred === 'transfer') return inferred;
-  const confirmed = confirmedCounterpartyFlow(`${row.label} ${row.suggestedLabel || ''}`, kind, rules);
-  if (confirmed) return confirmed;
-  if (isMemberTransfer(`${row.label} ${row.suggestedLabel || ''}`, people)) return 'transfer';
-  const reference = referenceMatch(`${row.label} ${row.categoryHint || ''}`, kind);
-  if (reference?.flowType) return reference.flowType;
-  const rule = matchMerchantRule(`${row.label} ${row.suggestedLabel || ''}`, kind, rules);
-  return rule?.flow_type || inferred;
-}
-function suggestClassification(
-  row: StatementTransaction,
-  kind: 'income' | 'expense',
-  categories: Category[],
-  subcategories: Subcategory[],
-  classifier: HouseholdClassifier,
-  merchantRules: MerchantKnowledgeRule[],
-) {
-  const fullLabel = `${row.label} ${row.suggestedLabel || ''}`;
-  const ambiguousMerchant = Boolean(classifier.isAmbiguous?.(fullLabel, kind));
-  const active = categories.filter((category) => category.active && category.kind === kind);
-  const parent = normalize(row.parentCategoryHint || '');
-  const leaf = normalize(row.categoryHint || '');
-  const merchantRule = ambiguousMerchant ? null : matchMerchantRule(fullLabel, kind, merchantRules);
-  const learned = ambiguousMerchant ? null : classifier(fullLabel, kind);
-  let category = merchantRule ? active.find((item) => item.id === merchantRule.category_id) || null : null;
-  if (!category) {
-    const id = keywordCategory(`${fullLabel} ${row.categoryHint || ''}`, kind, categories);
-    category = active.find((c) => c.id === id) || null;
-  }
-  if (!category && learned) category = active.find((item) => item.id === learned.categoryId) || null;
-  if (!category) category = active.find((item) => normalize(item.name) === parent) || null;
-  if (!category && parent) {
-    const aliases = bankCategoryAliases[kind][parent] || [];
-    category = active.find((item) => aliases.includes(normalize(item.name))) || null;
-  }
-  if (!category && leaf) category = active.find((item) => normalize(item.name) === leaf) || null;
-  if (
-    !category &&
-    ambiguousMerchant &&
-    !/restaurant|resto|supermarche|courses|alimentaire|epicerie|loisirs|cinema|voyage|transport/.test(
-      normalize(`${fullLabel} ${row.categoryHint || ''}`),
-    )
-  )
-    return { categoryId: '', subcategoryValue: '' };
-  if (!category) {
-    const id = suggestedCategory(`${fullLabel} ${row.categoryHint || ''}`, kind, categories, classifier);
-    category = active.find((item) => item.id === id) || null;
-  }
-  const reference = referenceMatch(`${fullLabel} ${row.categoryHint || ''}`, kind);
-  const referenceSub =
-    category && reference
-      ? subcategories.find(
-          (item) =>
-            item.active &&
-            item.category_id === category.id &&
-            normalize(item.name) === normalize(reference.subcategory),
-        )
-      : undefined;
-  const usefulLeaf = Boolean(
-    row.categoryHint &&
-    leaf !== 'non categorise' &&
-    leaf !== 'non classe' &&
-    leaf !== parent &&
-    leaf !== normalize(category?.name || ''),
-  );
-  const sourceSubcategory =
-    category && usefulLeaf
-      ? subcategories.find(
-          (item) => item.category_id === category!.id && item.active && normalize(item.name) === leaf,
-        )
-      : undefined;
-  const learnedSubcategory =
-    category && learned?.categoryId === category.id && learned.subcategoryId
-      ? subcategories.find(
-          (item) => item.id === learned.subcategoryId && item.category_id === category!.id && item.active,
-        )
-      : undefined;
-  return {
-    categoryId: category?.id || '',
-    subcategoryValue:
-      learnedSubcategory?.id ||
-      referenceSub?.id ||
-      sourceSubcategory?.id ||
-      (category && usefulLeaf ? `new:${row.categoryHint!.trim()}` : ''),
-  };
-}
-
-type BalanceScope = Account[];
-function consolidatedAmount(accounts: BalanceScope) {
-  const currencies = [...new Set(accounts.map((account) => account.currency))].sort();
-  const amounts = currencies.map((currency) => {
-    const knownAccounts = accounts.filter(
-      (account) => account.currency === currency && account.balance_cents !== null,
-    );
-    return {
-      currency,
-      known: knownAccounts.reduce((sum, account) => sum + (account.balance_cents || 0), 0),
-      knownCount: knownAccounts.length,
-      missing: accounts.filter((account) => account.currency === currency && account.balance_cents === null)
-        .length,
-    };
-  });
-  return (
-    <div className="consolidated-amount">
-      {accounts.length === 0 ? (
-        <span className="consolidated-empty">Aucun compte</span>
-      ) : (
-        amounts.map(({ currency, known, knownCount, missing }) => (
-          <span key={currency}>
-            <b>{knownCount ? fmt(known, currency) : 'Solde à renseigner'}</b>
-            {missing > 0 && (
-              <small>
-                {missing} solde{missing > 1 ? 's' : ''} indisponible{missing > 1 ? 's' : ''}
-              </small>
-            )}
-          </span>
-        ))
-      )}
-    </div>
-  );
-}
-function BankAccountConsolidation({
-  accounts,
-  userId,
-  people,
-}: {
-  accounts: Account[];
-  userId: string;
-  people: HouseholdPerson[];
-}) {
-  const mine = accounts.filter((account) => account.owner_user_id === userId);
-  const groups: [string, (account: Account) => boolean][] = [
-    ['Solde courant', (account) => account.account_type === 'checking'],
-    ['Épargne', (account) => account.account_type === 'savings'],
-    ['Espèces', (account) => account.account_type === 'cash'],
-    ['Placements', (account) => account.account_type === 'investment'],
-    ['Crypto', (account) => account.account_type === 'crypto'],
-    ['Dettes (montants dus négatifs)', (account) => account.account_type === 'credit'],
-    ['Autres comptes', (account) => account.account_type === 'other'],
-    ['Avoirs nets déclarés', () => true],
-  ];
-  return (
-    <section className="account-consolidation" aria-label="Comptes et épargne cumulés">
-      <div className="account-consolidation-heading">
-        <h3>Soldes et valeurs déclarés</h3>
-        <span className="account-count">
-          {accounts.length} compte{accounts.length === 1 ? '' : 's'}
-        </span>
-      </div>
-      <div className="account-consolidation-table" role="table" aria-label="Soldes par type de compte">
-        <div className="account-consolidation-row account-consolidation-header" role="row">
-          <span role="columnheader">Type de compte</span>
-          <span role="columnheader">Comptes ajoutés par moi</span>
-          <span role="columnheader">Tout le foyer</span>
-        </div>
-        {groups.map(([label, matches]) => {
-          const userAccounts = mine.filter(matches),
-            householdAccounts = accounts.filter(matches);
-          return (
-            <div
-              className={'account-consolidation-row ' + (label === 'Épargne' ? 'account-savings-row' : '')}
-              role="row"
-              key={label}
-            >
-              <strong role="rowheader">{displayText(label)}</strong>
-              <div role="cell">{consolidatedAmount(userAccounts)}</div>
-              <div role="cell">{consolidatedAmount(householdAccounts)}</div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="bank-source-split">
-        <h4>Comptes</h4>
-        {accounts.length === 0 ? (
-          <p>Aucun compte à afficher.</p>
-        ) : (
-          accounts.map((account) => (
-            <div className="bank-source-row" key={account.id}>
-              <span>
-                <b>{account.source_name || account.name}</b>
-                <small>
-                  {displayText(account.name)} · {typeName(account.account_type)}
-                  {account.owner_person_id
-                    ? ` · ${people.find((person) => person.id === account.owner_person_id)?.name || 'Titulaire du foyer'}`
-                    : ' · Titulaire à préciser'}
-                  {account.balance_as_of
-                    ? ` · ${new Date(account.balance_as_of).toLocaleDateString(appLocale())}`
-                    : ''}
-                </small>
-              </span>
-              <strong>
-                {account.balance_cents === null
-                  ? 'Solde à renseigner'
-                  : fmt(account.balance_cents, account.currency)}
-              </strong>
-            </div>
-          ))
-        )}
-      </div>
-    </section>
-  );
-}
-const localDate = () => {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-};
 
 export default function HouseholdBankingPage({
   householdId,
@@ -503,6 +111,7 @@ export default function HouseholdBankingPage({
   refreshVersion,
   onImported,
   onEditEntry,
+  onLearn,
   multiCurrency = false,
 }: {
   multiCurrency?: boolean;
@@ -515,6 +124,8 @@ export default function HouseholdBankingPage({
   refreshVersion: number;
   onImported: () => Promise<boolean>;
   onEditEntry: (entry: Entry) => void;
+  /** Retient une correction groupée faite dans l'historique importé. */
+  onLearn: (corrected: Entry[]) => Promise<void>;
 }) {
   const [newCurrency, setNewCurrency] = useState(appCurrency());
   const [accountSection, setAccountSection] = useState<
@@ -522,52 +133,44 @@ export default function HouseholdBankingPage({
   >('accounts');
   const [accounts, setAccounts] = useState<Account[]>([]),
     [transactions, setTransactions] = useState<BankTransaction[]>([]),
-    [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]),
+    [merchantRules, setMerchantRules] = useState<MerchantKnowledgeRule[]>([]),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
     [fileFeedback, setFileFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(null);
-  const [operationsMonth, setOperationsMonth] = useState(localDate().slice(0, 7));
+  const [operationsMonth, setOperationsMonth] = useState(localToday().slice(0, 7));
   const [manualBalance, setManualBalance] = useState('');
   const [allowCrossDuplicates, setAllowCrossDuplicates] = useState(false);
   const repeatedCount = repeatedUserOperations(accounts, transactions, userId);
   const localClassifier = useMemo(
-    () => createHouseholdClassifier(categories, entries, merchantRules as MerchantKnowledgeRule[]),
+    () => createHouseholdClassifier(categories, entries, merchantRules),
     [categories, entries, merchantRules],
   );
   const [fileName, setFileName] = useState(''),
-    [detailsOpen, setDetailsOpen] = useState(false),
     [preview, setPreview] = useState<StatementPreview | null>(null),
     [mapping, setMapping] = useState<CsvMapping | null>(null),
     [categoryChoice, setCategoryChoice] = useState<Record<number, string>>({}),
     [suggestedCategoryChoice, setSuggestedCategoryChoice] = useState<Record<number, string>>({}),
     [subcategoryChoice, setSubcategoryChoice] = useState<Record<number, string>>({}),
+    [suggestedSubcategoryChoice, setSuggestedSubcategoryChoice] = useState<Record<number, string>>({}),
     [flowChoice, setFlowChoice] = useState<Record<number, FlowType>>({}),
     [personChoice, setPersonChoice] = useState<Record<number, string>>({}),
     [ignored, setIgnored] = useState<Set<number>>(new Set());
-  const [knowledgeRows, setKnowledgeRows] = useState<MerchantTrainingRow[]>([]),
-    [knowledgeFileName, setKnowledgeFileName] = useState(''),
-    [knowledgeCategoryMap, setKnowledgeCategoryMap] = useState<Record<string, string>>({});
   const [archiveEntries, setArchiveEntries] = useState<ArchiveStatement[]>([]);
   const [newBalance, setNewBalance] = useState(''),
-    [newBalanceDate, setNewBalanceDate] = useState(localDate());
+    [newBalanceDate, setNewBalanceDate] = useState(localToday());
   const [accountId, setAccountId] = useState(''),
     [ownerPersonChoice, setOwnerPersonChoice] = useState(''),
     [balanceAccountId, setBalanceAccountId] = useState(''),
     [balanceValue, setBalanceValue] = useState(''),
-    [balanceDate, setBalanceDate] = useState(localDate()),
+    [balanceDate, setBalanceDate] = useState(localToday()),
     [newName, setNewName] = useState(''),
     [newType, setNewType] = useState<
       'checking' | 'savings' | 'cash' | 'crypto' | 'investment' | 'credit' | 'other'
     >('checking'),
     [bankLabel, setBankLabel] = useState(''),
-    [isHouseholdOwner, setIsHouseholdOwner] = useState(false),
-    [cleanupMonth, setCleanupMonth] = useState(localDate().slice(0, 7)),
-    [cleanupScope, setCleanupScope] = useState<'mine' | 'household'>('mine'),
-    [cleanupAccountId, setCleanupAccountId] = useState(''),
-    [cleanupConfirm, setCleanupConfirm] = useState(''),
-    [cleanupOpen, setCleanupOpen] = useState(false);
+    [isHouseholdOwner, setIsHouseholdOwner] = useState(false);
   async function refresh() {
     if (!householdId) {
       setAccounts([]);
@@ -605,12 +208,7 @@ export default function HouseholdBankingPage({
       ]);
       if (accountResult.error) throw accountResult.error;
       if (householdResult.error) throw householdResult.error;
-      const { data: merchantRuleRows, error: merchantRuleError } = await supabase
-        .from('household_merchant_rules')
-        .select('merchant_key,merchant_label,kind,category_id,subcategory_id,sample_count,flow_type')
-        .eq('household_id', householdId);
-      if (merchantRuleError) throw merchantRuleError;
-      setMerchantRules((merchantRuleRows || []) as MerchantRule[]);
+      setMerchantRules(await loadRules(householdId));
       const accountRows = (accountResult.data || []) as Account[];
       setIsHouseholdOwner(householdResult.data?.owner_id === userId);
       setAccounts(accountRows);
@@ -650,9 +248,9 @@ export default function HouseholdBankingPage({
   const selectedBalanceAccount = editableAccounts.find((account) => account.id === balanceAccountId) || null;
   // The form starts from the balance shown everywhere, never from an older reading.
   useEffect(() => {
-    const shown = selectedBalanceAccount ? currentBalance(selectedBalanceAccount, localDate()) : null;
+    const shown = selectedBalanceAccount ? currentBalance(selectedBalanceAccount, localToday()) : null;
     setBalanceValue(shown ? String(shown.cents / 100) : '');
-    setBalanceDate(shown?.date || localDate());
+    setBalanceDate(shown?.date || localToday());
   }, [
     selectedBalanceAccount?.id,
     selectedBalanceAccount?.balance_cents,
@@ -789,7 +387,6 @@ export default function HouseholdBankingPage({
         preparedSubcategories = ref.subcategories || subcategories;
       const preparedClassifier = createHouseholdClassifier(preparedCategories, entries, merchantRules);
       setFileName(file.name);
-      setDetailsOpen(false);
       setPreview(data);
       setMapping(data.mapping);
       const detected = detectSource(file.name, data);
@@ -821,7 +418,7 @@ export default function HouseholdBankingPage({
           preparedCategories,
           preparedSubcategories,
           preparedClassifier,
-          merchantRules as MerchantKnowledgeRule[],
+          merchantRules,
         );
         defaults[row.rowNumber] = match.categoryId;
         subDefaults[row.rowNumber] = match.subcategoryValue;
@@ -829,6 +426,7 @@ export default function HouseholdBankingPage({
       setCategoryChoice(defaults);
       setSuggestedCategoryChoice(defaults);
       setSubcategoryChoice(subDefaults);
+      setSuggestedSubcategoryChoice(subDefaults);
       setIgnored(ignoredRows);
       if (data.assetValuation) {
         setFileFeedback({
@@ -873,7 +471,7 @@ export default function HouseholdBankingPage({
         categories,
         subcategories,
         localClassifier,
-        merchantRules as MerchantKnowledgeRule[],
+        merchantRules,
       );
       defaults[row.rowNumber] = match.categoryId;
       subDefaults[row.rowNumber] = match.subcategoryValue;
@@ -881,194 +479,8 @@ export default function HouseholdBankingPage({
     setCategoryChoice(defaults);
     setSuggestedCategoryChoice(defaults);
     setSubcategoryChoice(subDefaults);
+    setSuggestedSubcategoryChoice(subDefaults);
     setIgnored(ignoredRows);
-  }
-  async function chooseKnowledgeFile(file: File | null) {
-    setError('');
-    setNotice('');
-    setKnowledgeRows([]);
-    setKnowledgeFileName('');
-    setKnowledgeCategoryMap({});
-    if (!file) return;
-    if (file.size > fileSize) {
-      setError('La base ne peut pas dépasser 10 Mo.');
-      return;
-    }
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setError('Choisissez un fichier CSV avec les colonnes Marque, Catégorie et Sous-catégorie.');
-      return;
-    }
-    try {
-      const grid = parseCsvTable(decodeStatementText(await file.arrayBuffer()));
-      const normalized = grid.headers.map(normalizeMerchant);
-      const find = (names: string[]) => normalized.findIndex((name) => names.includes(name));
-      const merchantIndex = find(['marque', 'brand', 'merchant', 'enseigne', 'commercant', 'nom marchand']);
-      const categoryIndex = find(['categorie', 'category', 'categorie principale', 'main category']);
-      const subcategoryIndex = find(['sous categorie', 'subcategory', 'sub category']);
-      if (merchantIndex < 0 || categoryIndex < 0) throw Error('Colonnes Marque et Catégorie introuvables.');
-      const rows = grid.records
-        .map((row) => ({
-          merchant: (row[merchantIndex] || '').trim(),
-          category: (row[categoryIndex] || '').trim(),
-          subcategory: subcategoryIndex < 0 ? '' : (row[subcategoryIndex] || '').trim(),
-        }))
-        .filter((row) => row.merchant && row.category);
-      if (!rows.length) throw Error('Aucune association marque/catégorie trouvée.');
-      const categoriesMap: Record<string, string> = {};
-      for (const source of new Set(rows.map((row) => row.category))) {
-        const exact = categories.find(
-          (category) =>
-            category.active &&
-            category.kind === 'expense' &&
-            normalizeMerchant(category.name) === normalizeMerchant(source),
-        );
-        if (exact) categoriesMap[source] = exact.id;
-      }
-      setKnowledgeRows(rows);
-      setKnowledgeFileName(file.name);
-      setKnowledgeCategoryMap(categoriesMap);
-    } catch (e) {
-      setError((e as Error).message || 'Ce fichier de connaissance n’a pas pu être lu.');
-    }
-  }
-  async function reloadMerchantRules() {
-    const { data, error: ruleError } = await supabase
-      .from('household_merchant_rules')
-      .select('merchant_key,merchant_label,kind,category_id,subcategory_id,sample_count,flow_type')
-      .eq('household_id', householdId);
-    if (ruleError) throw ruleError;
-    setMerchantRules((data || []) as MerchantRule[]);
-  }
-  async function importMerchantKnowledge() {
-    if (!knowledgeRows.length) return;
-    const groups = new Map<
-      string,
-      { merchant: string; rows: Array<{ categoryId: string; subcategoryId: string | null }> }
-    >();
-    let unmapped = 0;
-    for (const row of knowledgeRows) {
-      const categoryId = knowledgeCategoryMap[row.category];
-      const category = categories.find(
-        (item) => item.id === categoryId && item.active && item.kind === 'expense',
-      );
-      if (!category) {
-        unmapped++;
-        continue;
-      }
-      const key = normalizeMerchant(row.merchant);
-      if (!key || key.length < 2) {
-        unmapped++;
-        continue;
-      }
-      const subcategory = row.subcategory
-        ? subcategories.find(
-            (item) =>
-              item.active &&
-              item.category_id === category.id &&
-              normalizeMerchant(item.name) === normalizeMerchant(row.subcategory),
-          )
-        : undefined;
-      const group = groups.get(key) || { merchant: row.merchant.trim(), rows: [] };
-      group.rows.push({ categoryId: category.id, subcategoryId: subcategory?.id || null });
-      groups.set(key, group);
-    }
-    const rules: Array<{
-      household_id: string;
-      merchant_key: string;
-      merchant_label: string;
-      kind: 'expense';
-      category_id: string;
-      subcategory_id: string | null;
-      sample_count: number;
-      created_by: string;
-    }> = [];
-    const rulesToClear = new Set<string>();
-    let ambiguous = 0,
-      existingConflict = 0;
-    for (const [key, group] of groups) {
-      const current = merchantRules.find((rule) => rule.kind === 'expense' && rule.merchant_key === key);
-      const categoryIds = [...new Set(group.rows.map((row) => row.categoryId))];
-      if (categoryIds.length !== 1) {
-        ambiguous++;
-        if (current) rulesToClear.add(key);
-        continue;
-      }
-      const categoryId = categoryIds[0];
-      const subcategoryIds = [
-        ...new Set(group.rows.map((row) => row.subcategoryId).filter((id): id is string => Boolean(id))),
-      ];
-      const subcategoryId = subcategoryIds.length === 1 ? subcategoryIds[0] : null;
-      if (current && current.category_id !== categoryId) {
-        existingConflict++;
-        rulesToClear.add(key);
-        continue;
-      }
-      rules.push({
-        household_id: householdId,
-        merchant_key: key,
-        merchant_label: group.merchant,
-        kind: 'expense',
-        category_id: categoryId,
-        subcategory_id: subcategoryId,
-        sample_count: (current?.sample_count || 0) + group.rows.length,
-        created_by: userId,
-      });
-    }
-    if (!rules.length && !rulesToClear.size) {
-      setNotice(
-        `Aucune règle ajoutée. ${plural(ambiguous, 'marque ambiguë', 'marques ambiguës')}, ${plural(unmapped, 'catégorie', 'catégories')} à associer, ${plural(existingConflict, 'conflit avec la mémoire actuelle', 'conflits avec la mémoire actuelle')}.`,
-      );
-      return;
-    }
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      if (rulesToClear.size) {
-        const { error: clearError } = await supabase
-          .from('household_merchant_rules')
-          .delete()
-          .eq('household_id', householdId)
-          .eq('kind', 'expense')
-          .in('merchant_key', [...rulesToClear]);
-        if (clearError) throw clearError;
-      }
-      if (rules.length) {
-        const { error: saveError } = await supabase
-          .from('household_merchant_rules')
-          .upsert(rules, { onConflict: 'household_id,merchant_key,kind' });
-        if (saveError) throw saveError;
-      }
-      await reloadMerchantRules();
-      setNotice(
-        `${plural(rules.length, 'marque ajoutée', 'marques ajoutées')} à la mémoire; ${plural(rulesToClear.size, 'règle ambiguë retirée', 'règles ambiguës retirées')}. ${plural(ambiguous, 'ambiguïté', 'ambiguïtés')}, ${plural(unmapped, 'catégorie non associée', 'catégories non associées')}, ${plural(existingConflict, 'conflit détecté', 'conflits détectés')}.`,
-      );
-      setKnowledgeRows([]);
-      setKnowledgeFileName('');
-    } catch (e) {
-      setError((e as Error).message || 'Les règles de classement n’ont pas pu être enregistrées.');
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function forgetMerchantRule(merchantKey: string) {
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const { error: deleteError } = await supabase
-        .from('household_merchant_rules')
-        .delete()
-        .eq('household_id', householdId)
-        .eq('merchant_key', merchantKey);
-      if (deleteError) throw deleteError;
-      setMerchantRules((rows) => rows.filter((rule) => rule.merchant_key !== merchantKey));
-      setNotice('Règle retirée de la mémoire du foyer.');
-    } catch (e) {
-      setError((e as Error).message || 'Impossible de retirer cette règle.');
-    } finally {
-      setBusy(false);
-    }
   }
   async function createAccount(e: React.FormEvent) {
     e.preventDefault();
@@ -1126,7 +538,7 @@ export default function HouseholdBankingPage({
       setNewName('');
       setBankLabel('');
       setNewBalance('');
-      setNewBalanceDate(localDate());
+      setNewBalanceDate(localToday());
       setNotice(
         opening.balance_cents === null
           ? 'Compte ajouté. Renseignez son solde dans « Mes comptes » ou importez un relevé contenant un solde.'
@@ -1154,7 +566,7 @@ export default function HouseholdBankingPage({
       setError('Indiquez la date à laquelle le solde a été relevé.');
       return;
     }
-    const shown = currentBalance(account, localDate());
+    const shown = currentBalance(account, localToday());
     if (shown && shown.cents === cents && shown.date === balanceDate) {
       setError('');
       setNotice('Ce solde est déjà celui du compte.');
@@ -1179,39 +591,6 @@ export default function HouseholdBankingPage({
     }
     setBusy(false);
   }
-  async function cleanBankData() {
-    const month = cleanupMonth ? `${cleanupMonth}-01` : null;
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const { data, error: cleanupError } = await supabase.rpc('delete_bank_data', {
-        p_household_id: householdId,
-        p_month: month,
-        p_scope: cleanupScope,
-        p_bank_account_id: cleanupAccountId || null,
-      });
-      if (cleanupError) throw cleanupError;
-      const result = data as {
-        accounts_deleted: number;
-        transactions_deleted: number;
-        entries_deleted: number;
-        balances_cleared: number;
-      };
-      setNotice(
-        month
-          ? `${plural(result.transactions_deleted, 'opération', 'opérations')} et ${plural(result.entries_deleted, 'ligne', 'lignes')} du bilan supprimées pour ${new Date(`${month}T12:00:00`).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })}.`
-          : `Données bancaires réinitialisées : ${plural(result.accounts_deleted, 'compte', 'comptes')}, ${plural(result.transactions_deleted, 'opération', 'opérations')} et ${plural(result.entries_deleted, 'ligne', 'lignes')} du bilan supprimés.`,
-      );
-      setCleanupOpen(false);
-      setCleanupConfirm('');
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message || 'La suppression n’a pas abouti.');
-    } finally {
-      setBusy(false);
-    }
-  }
   async function syncPendingToBudget() {
     if (!syncablePending.length) return;
     setBusy(true);
@@ -1229,9 +608,11 @@ export default function HouseholdBankingPage({
       for (const [bankAccountId, rows] of grouped) {
         const payload = rows.map((transaction) => {
           const kind = transaction.amount_cents > 0 ? 'income' : 'expense';
-          const learned = localClassifier(transaction.label, kind);
+          const cents = Math.abs(transaction.amount_cents);
+          const learned = localClassifier(transaction.label, kind, cents);
           const categoryId =
-            learned?.categoryId || suggestedCategory(transaction.label, kind, categories, localClassifier);
+            learned?.categoryId ||
+            suggestedCategory(transaction.label, kind, categories, localClassifier, cents);
           if (!categoryId)
             throw Error(
               `Ajoutez d’abord une catégorie de ${kind === 'income' ? 'revenu' : 'dépense'} pour « ${transaction.label} ».`,
@@ -1241,6 +622,27 @@ export default function HouseholdBankingPage({
                 (item) => item.id === learned.subcategoryId && item.category_id === categoryId && item.active,
               )
             : undefined;
+          const row: StatementTransaction = {
+            rowNumber: 0,
+            transactionDate: transaction.transaction_date,
+            valueDate: transaction.value_date,
+            label: transaction.label,
+            suggestedLabel: '',
+            categoryHint: '',
+            parentCategoryHint: '',
+            amountCents: transaction.amount_cents,
+            currency: transaction.currency,
+            externalId: transaction.external_id,
+            fingerprint: transaction.fingerprint,
+            possibleDuplicate: false,
+          };
+          const flowType = suggestedStatementFlowType(
+            row,
+            kind,
+            merchantRules,
+            accounts.find((account) => account.id === bankAccountId)?.account_type,
+            people,
+          );
           return {
             external_id: transaction.external_id,
             fingerprint: transaction.fingerprint,
@@ -1252,25 +654,11 @@ export default function HouseholdBankingPage({
             category_id: categoryId,
             subcategory_id: learnedSubcategory?.id || null,
             person_id: null,
-            flow_type: suggestedStatementFlowType(
-              {
-                rowNumber: 0,
-                transactionDate: transaction.transaction_date,
-                valueDate: transaction.value_date,
-                label: transaction.label,
-                suggestedLabel: '',
-                categoryHint: '',
-                parentCategoryHint: '',
-                amountCents: transaction.amount_cents,
-                currency: transaction.currency,
-                externalId: transaction.external_id,
-                fingerprint: transaction.fingerprint,
-                possibleDuplicate: false,
-              },
-              kind,
-              merchantRules,
-              accounts.find((account) => account.id === bankAccountId)?.account_type,
-              people,
+            flow_type: flowType,
+            income_allocation: allocationFor(
+              ruleForRow(row, merchantRules),
+              transaction.transaction_date,
+              flowType,
             ),
             source_metadata: { source: 'pending_bank_transaction_sync' },
           };
@@ -1334,14 +722,13 @@ export default function HouseholdBankingPage({
     let imported = 0,
       duplicates = 0,
       learnedCount = 0,
-      learningConflictCount = 0,
       learningError = false;
     try {
       const detected = detectSource(fileName, preview || undefined);
       let targetAccount = selectedAccount;
       if (valuation && (targetAccount?.account_type || newType) !== 'investment' && !reclassify)
         throw Error('Choisissez un compte de placement pour enregistrer cette valorisation.');
-      if (valuation && valuation.asOf > localDate())
+      if (valuation && valuation.asOf > localToday())
         throw Error('La date de valorisation est dans le futur. Vérifiez le document.');
       if (
         valuation &&
@@ -1483,41 +870,46 @@ export default function HouseholdBankingPage({
           subcategoryByRow.set(row.rowNumber, match.id);
         }
       }
+      const accountType = targetAccount.account_type;
+      const suggestedFlow = (row: StatementTransaction) =>
+        suggestedStatementFlowType(
+          row,
+          row.amountCents > 0 ? 'income' : 'expense',
+          merchantRules,
+          accountType,
+          people,
+        );
+      const chosenFlow = (row: StatementTransaction) => flowChoice[row.rowNumber] || suggestedFlow(row);
       for (let offset = 0; offset < rows.length; offset += 500) {
-        const chunk = rows
-          .slice(offset, offset + 500)
-          .map((row) => ({
-            external_id: row.externalId,
-            fingerprint: row.fingerprint,
-            transaction_date: row.transactionDate,
-            value_date: row.valueDate,
-            label: row.label,
-            amount_cents: row.amountCents,
-            currency: row.currency,
-            category_id: categoryChoice[row.rowNumber],
-            subcategory_id: subcategoryByRow.get(row.rowNumber) || null,
-            person_id: personChoice[row.rowNumber] || null,
-            flow_type:
-              flowChoice[row.rowNumber] ||
-              suggestedStatementFlowType(
-                row,
-                row.amountCents > 0 ? 'income' : 'expense',
-                merchantRules,
-                targetAccount.account_type,
-                people,
-              ),
-            source_metadata: {
-              occurrence_index: Number(row.fingerprint.match(/\|occurrence:([0-9]+)$/)?.[1] || 1),
-              duplicate_override: allowCrossDuplicates,
-              format: preview?.format || 'unknown',
-              suggested_label: row.suggestedLabel || null,
-              category_hint: row.categoryHint || null,
-              parent_category_hint: row.parentCategoryHint || null,
-              reference: row.externalId || null,
-              row_number: row.rowNumber,
-              balance_cents: row.balanceCents ?? null,
-            },
-          }));
+        const chunk = rows.slice(offset, offset + 500).map((row) => ({
+          external_id: row.externalId,
+          fingerprint: row.fingerprint,
+          transaction_date: row.transactionDate,
+          value_date: row.valueDate,
+          label: row.label,
+          amount_cents: row.amountCents,
+          currency: row.currency,
+          category_id: categoryChoice[row.rowNumber],
+          subcategory_id: subcategoryByRow.get(row.rowNumber) || null,
+          person_id: personChoice[row.rowNumber] || null,
+          flow_type: chosenFlow(row),
+          income_allocation: allocationFor(
+            ruleForRow(row, merchantRules),
+            row.transactionDate,
+            chosenFlow(row),
+          ),
+          source_metadata: {
+            occurrence_index: Number(row.fingerprint.match(/\|occurrence:([0-9]+)$/)?.[1] || 1),
+            duplicate_override: allowCrossDuplicates,
+            format: preview?.format || 'unknown',
+            suggested_label: row.suggestedLabel || null,
+            category_hint: row.categoryHint || null,
+            parent_category_hint: row.parentCategoryHint || null,
+            reference: row.externalId || null,
+            row_number: row.rowNumber,
+            balance_cents: row.balanceCents ?? null,
+          },
+        }));
         const { data, error: rpcError } = await supabase.rpc('import_bank_transactions', {
           p_bank_account_id: targetAccount.id,
           p_transactions: chunk,
@@ -1527,124 +919,35 @@ export default function HouseholdBankingPage({
         imported += result.imported;
         duplicates += result.duplicates;
       }
-      const correctionGroups = new Map<
-        string,
-        Array<{ categoryId: string; subcategoryId: string | null; label: string; kind: 'income' | 'expense' }>
-      >();
-      for (const row of rows) {
-        if (categoryChoice[row.rowNumber] === suggestedCategoryChoice[row.rowNumber]) continue;
-        const merchantKey = cardMerchantKey(row.label);
-        const category = categoryByRow.get(row.rowNumber);
-        if (!merchantKey || !category) continue;
-        const group = correctionGroups.get(merchantKey) || [];
-        group.push({
-          categoryId: category.id,
-          subcategoryId: subcategoryByRow.get(row.rowNumber) || null,
+      // Chaque ligne corrigée dans l'aperçu est retenue, même si elle contredit une ancienne règle.
+      const corrected = rows
+        .filter(
+          (row) =>
+            categoryChoice[row.rowNumber] !== suggestedCategoryChoice[row.rowNumber] ||
+            (subcategoryChoice[row.rowNumber] || '') !== (suggestedSubcategoryChoice[row.rowNumber] || '') ||
+            chosenFlow(row) !== suggestedFlow(row),
+        )
+        .map((row): Classified => ({
+          id: row.fingerprint,
+          kind: row.amountCents > 0 ? 'income' : 'expense',
           label: row.label,
-          kind: category.kind as 'income' | 'expense',
-        });
-        correctionGroups.set(merchantKey, group);
-      }
-      const learnedRules = [];
-      for (const [merchantKey, group] of correctionGroups) {
-        const categoriesForKey = [...new Set(group.map((item) => item.categoryId))];
-        const kindsForKey = [...new Set(group.map((item) => item.kind))];
-        if (categoriesForKey.length !== 1 || kindsForKey.length !== 1) continue;
-        const categoryId = categoriesForKey[0],
-          kind = kindsForKey[0];
-        const subcategoriesForKey = [
-          ...new Set(group.map((item) => item.subcategoryId).filter((id): id is string => Boolean(id))),
-        ];
-        const existing = merchantRules.find(
-          (rule) => rule.merchant_key === merchantKey && rule.kind === kind,
-        );
-        if (existing && existing.category_id !== categoryId) {
-          learningConflictCount++;
-          continue;
-        }
-        learnedRules.push({
-          household_id: householdId,
-          merchant_key: merchantKey,
-          merchant_label: existing?.merchant_label || group[0].label.slice(0, 120),
-          kind,
-          category_id: categoryId,
-          subcategory_id: subcategoriesForKey.length === 1 ? subcategoriesForKey[0] : null,
-          sample_count: (existing?.sample_count || 0) + group.length,
-          created_by: userId,
-          updated_at: new Date().toISOString(),
-        });
-      }
+          amount: Math.abs(row.amountCents),
+          date: row.transactionDate,
+          categoryId: categoryChoice[row.rowNumber],
+          subcategoryId: subcategoryByRow.get(row.rowNumber) || null,
+          flowType: chosenFlow(row),
+          incomeAllocation: allocationFor(
+            ruleForRow(row, merchantRules),
+            row.transactionDate,
+            chosenFlow(row),
+          ),
+        }));
+      const learnedRules = rulesFromCorrections(corrected, merchantRules, entries);
       if (learnedRules.length) {
         try {
-          const { error: learnError } = await supabase
-            .from('household_merchant_rules')
-            .upsert(learnedRules, { onConflict: 'household_id,merchant_key,kind' });
-          if (learnError) throw learnError;
+          await deleteRules(householdId, outdatedRules(corrected, learnedRules, merchantRules));
+          await saveRules(householdId, userId, learnedRules);
           learnedCount = learnedRules.length;
-          await reloadMerchantRules();
-        } catch {
-          learningError = true;
-        }
-      }
-      const flowRuleGroups = new Map<
-        string,
-        { flowType: FlowType; kind: 'income' | 'expense'; categoryId: string; label: string; count: number }
-      >();
-      for (const row of rows) {
-        const category = categoryByRow.get(row.rowNumber);
-        if (!category) continue;
-        const kind = category.kind as 'income' | 'expense';
-        const suggested = suggestedStatementFlowType(
-          row,
-          kind,
-          merchantRules,
-          targetAccount.account_type,
-          people,
-        );
-        const chosen = flowChoice[row.rowNumber] || suggested;
-        if (chosen === suggested) continue;
-        const key = cardMerchantKey(row.label) || transactionMerchantKey(row.label);
-        if (!key) continue;
-        const groupKey = kind + '|' + key;
-        const old = flowRuleGroups.get(groupKey);
-        if (old && (old.flowType !== chosen || old.categoryId !== category.id)) {
-          flowRuleGroups.delete(groupKey);
-          continue;
-        }
-        flowRuleGroups.set(groupKey, {
-          flowType: chosen,
-          kind,
-          categoryId: category.id,
-          label: row.label,
-          count: (old?.count || 0) + 1,
-        });
-      }
-      if (flowRuleGroups.size) {
-        const learnedFlowRules = [...flowRuleGroups].map(([groupKey, group]) => {
-          const key = groupKey.slice(groupKey.indexOf('|') + 1);
-          const existing = merchantRules.find(
-            (rule) => rule.merchant_key === key && rule.kind === group.kind,
-          );
-          return {
-            household_id: householdId,
-            merchant_key: key,
-            merchant_label: existing?.merchant_label || group.label.slice(0, 120),
-            kind: group.kind,
-            category_id: existing?.category_id || group.categoryId,
-            subcategory_id: existing?.subcategory_id || null,
-            flow_type: group.flowType,
-            sample_count: (existing?.sample_count || 0) + group.count,
-            created_by: userId,
-            updated_at: new Date().toISOString(),
-          };
-        });
-        try {
-          const { error: flowLearnError } = await supabase
-            .from('household_merchant_rules')
-            .upsert(learnedFlowRules, { onConflict: 'household_id,merchant_key,kind' });
-          if (flowLearnError) throw flowLearnError;
-          learnedCount += learnedFlowRules.length;
-          await reloadMerchantRules();
         } catch {
           learningError = true;
         }
@@ -1683,7 +986,7 @@ export default function HouseholdBankingPage({
       }
       const synced = await onImported();
       setNotice(
-        `${valuation ? 'Valorisation enregistrée dans les avoirs, sans création de revenu ni de dépense. ' : statementBalance ? 'Solde du relevé traité. ' : ''}${complementaryCount ? `${plural(complementaryCount, 'opération existante examinée', 'opérations existantes examinées')} : informations manquantes complétées, corrections conservées. ` : ''}${synced ? `${plural(imported, 'opération ajoutée', 'opérations ajoutées')} au bilan; ${plural(duplicates, 'doublon ignoré', 'doublons ignorés')}.` : `Import validé : ${plural(imported, 'opération', 'opérations')}. Actualisez le bilan si les chiffres ne se mettent pas à jour.`}${learnedCount ? ` ${plural(learnedCount, 'règle mémorisée', 'règles mémorisées')}.` : ''}${learningConflictCount ? ` ${plural(learningConflictCount, 'règle contradictoire non remplacée', 'règles contradictoires non remplacées')}.` : ''}${learningError ? ' La mémoire n’a pas pu être mise à jour.' : ''}${!statementBalance && targetAccount.balance_cents === null ? ' Aucun solde détecté : ouvrez « Mes comptes », puis « Renseigner le solde » pour compléter vos avoirs.' : ''}`,
+        `${valuation ? 'Valorisation enregistrée dans les avoirs, sans création de revenu ni de dépense. ' : statementBalance ? 'Solde du relevé traité. ' : ''}${complementaryCount ? `${plural(complementaryCount, 'opération existante examinée', 'opérations existantes examinées')} : informations manquantes complétées, corrections conservées. ` : ''}${synced ? `${plural(imported, 'opération ajoutée', 'opérations ajoutées')} au bilan; ${plural(duplicates, 'doublon ignoré', 'doublons ignorés')}.` : `Import validé : ${plural(imported, 'opération', 'opérations')}. Actualisez le bilan si les chiffres ne se mettent pas à jour.`}${learnedCount ? ` ${plural(learnedCount, 'règle mémorisée', 'règles mémorisées')}.` : ''}${learningError ? ' La mémoire n’a pas pu être mise à jour.' : ''}${!statementBalance && targetAccount.balance_cents === null ? ' Aucun solde détecté : ouvrez « Mes comptes », puis « Renseigner le solde » pour compléter vos avoirs.' : ''}`,
       );
       setPreview(null);
       setMapping(null);
@@ -1709,7 +1012,6 @@ export default function HouseholdBankingPage({
     ['reference', 'Référence', false],
     ['currency', 'Devise', false],
   ];
-  const knowledgeCategories = [...new Set(knowledgeRows.map((row) => row.category))];
   const wealth = currentWealth(
     accounts.map((a) => ({ ...a, balance_cents: a.effective_balance_cents ?? a.balance_cents })),
   );
@@ -1851,93 +1153,25 @@ export default function HouseholdBankingPage({
         />
       )}
       {accountSection === 'settings' && (
-        <details className="card product-panel bank-knowledge">
-          <summary>Mémoire des marques · {merchantRules.length}</summary>
-          <p>Importez votre référentiel pour mieux classer les prochains relevés.</p>
-          <label className="bank-dropzone">
-            <FileUp size={20} />
-            <b>{knowledgeFileName || 'Choisir une base CSV'}</b>
-            <small>Marque · Catégorie · Sous-catégorie</small>
-            <input
-              disabled={busy}
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => void chooseKnowledgeFile(e.target.files?.[0] || null)}
-            />
-          </label>
-          {knowledgeRows.length > 0 && (
-            <>
-              <div className="bank-knowledge-mappings">
-                {knowledgeCategories.map((source) => (
-                  <label key={source}>
-                    {source}
-                    <select
-                      value={knowledgeCategoryMap[source] || ''}
-                      onChange={(e) =>
-                        setKnowledgeCategoryMap((current) => ({ ...current, [source]: e.target.value }))
-                      }
-                    >
-                      <option value="">Ignorer</option>
-                      {categories
-                        .filter((category) => category.active && category.kind === 'expense')
-                        .map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {displayText(category.name)}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              <small>
-                {knowledgeRows.length} exemples lus. Seules les marques et catégories sont mémorisées, jamais
-                les montants, dates, lieux ou noms.
-              </small>
-              <button
-                className="secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => void importMerchantKnowledge()}
-              >
-                {busy ? 'Enregistrement…' : 'Ajouter à la mémoire du foyer'}
-              </button>
-            </>
-          )}
-          {merchantRules.length > 0 && (
-            <div className="bank-knowledge-rules">
-              {merchantRules.map((rule) => (
-                <div key={`${rule.kind}:${rule.merchant_key}`}>
-                  <span>
-                    <b>{displayText(rule.merchant_label)}</b>
-                    <small>
-                      {categories.find((category) => category.id === rule.category_id)?.name || 'Catégorie'}
-                      {rule.subcategory_id
-                        ? ` · ${subcategories.find((item) => item.id === rule.subcategory_id)?.name || ''}`
-                        : ''}{' '}
-                      · {rule.sample_count} exemple{rule.sample_count === 1 ? '' : 's'}
-                    </small>
-                  </span>
-                  <button
-                    className="textbtn"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void forgetMerchantRule(rule.merchant_key)}
-                    aria-label={displayText(`Oublier ${rule.merchant_label}`)}
-                  >
-                    Oublier
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </details>
+        <MerchantKnowledgeImport
+          householdId={householdId}
+          userId={userId}
+          categories={categories}
+          subcategories={subcategories}
+          merchantRules={merchantRules}
+          setMerchantRules={setMerchantRules}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+          setNotice={setNotice}
+        />
       )}
       {accountSection === 'settings' && accounts.length > 0 && (
         <section className="card product-panel">
           <div className="sectionhead">
             <h2>Soldes</h2>
           </div>
-          <BankAccountConsolidation
+          <AccountConsolidation
             accounts={accounts.map((a) => ({
               ...a,
               balance_cents: a.effective_balance_cents ?? a.balance_cents,
@@ -2573,7 +1807,7 @@ export default function HouseholdBankingPage({
               <input
                 type="date"
                 required={Boolean(newBalance.trim())}
-                max={localDate()}
+                max={localToday()}
                 value={newBalanceDate}
                 onChange={(e) => setNewBalanceDate(e.target.value)}
               />
@@ -2599,6 +1833,7 @@ export default function HouseholdBankingPage({
             month={operationsMonth}
             setMonth={setOperationsMonth}
             onEdit={onEditEntry}
+            onLearn={onLearn}
             onChanged={async () => {
               await onImported();
               await refresh();
@@ -2608,125 +1843,18 @@ export default function HouseholdBankingPage({
       )}
 
       {accountSection === 'settings' && (
-        <section className="bank-danger-zone" aria-labelledby="bank-danger-title">
-          <div className="bank-danger-heading">
-            <span className="bank-danger-icon">
-              <Trash2 size={18} />
-            </span>
-            <div>
-              <span className="overline">Zone sensible</span>
-              <h2 id="bank-danger-title">Supprimer des données bancaires</h2>
-              <p>Ces actions retirent aussi du bilan les opérations importées concernées.</p>
-            </div>
-          </div>
-          {!cleanupOpen ? (
-            <button className="bank-danger-button" type="button" onClick={() => setCleanupOpen(true)}>
-              Gérer les suppressions
-            </button>
-          ) : (
-            <div className="bank-cleanup-form">
-              <label>
-                Période
-                <select value={cleanupMonth} onChange={(e) => setCleanupMonth(e.target.value)}>
-                  <option value="">Tout l’historique</option>
-                  {[
-                    ...new Set([
-                      localDate().slice(0, 7),
-                      ...transactions.map((row) => row.transaction_date.slice(0, 7)),
-                    ]),
-                  ]
-                    .sort((a, b) => b.localeCompare(a))
-                    .map((month) => (
-                      <option key={month} value={month}>
-                        {new Date(`${month}-01T12:00:00`).toLocaleDateString(appLocale(), {
-                          month: 'long',
-                          year: 'numeric',
-                        })}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              {isHouseholdOwner && (
-                <label>
-                  Portée
-                  <select
-                    value={cleanupScope}
-                    onChange={(e) => {
-                      setCleanupScope(e.target.value as 'mine' | 'household');
-                      setCleanupAccountId('');
-                    }}
-                  >
-                    <option value="mine">Comptes gérés par moi</option>
-                    <option value="household">Tout le foyer</option>
-                  </select>
-                </label>
-              )}
-              <label>
-                Compte
-                <select value={cleanupAccountId} onChange={(e) => setCleanupAccountId(e.target.value)}>
-                  <option value="">Tous les comptes de la portée</option>
-                  {accounts
-                    .filter((account) => cleanupScope === 'household' || account.owner_user_id === userId)
-                    .map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {displayText(account.name)} · {account.source_name || typeName(account.account_type)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <div className="bank-cleanup-explainer">
-                {cleanupMonth ? (
-                  <>
-                    Supprime les opérations du mois choisi et leurs lignes importées dans le bilan. Les
-                    comptes restent en place. Un solde daté de ce mois sera effacé.
-                  </>
-                ) : (
-                  <>
-                    Réinitialise les comptes, soldes, opérations importées et lignes liées à la portée choisie
-                    {cleanupAccountId ? ' pour ce compte' : ' pour tous ces comptes'}.
-                  </>
-                )}
-              </div>
-              <label>
-                Pour confirmer, saisissez <b>{cleanupMonth ? 'supprimer' : 'réinitialiser'}</b>
-                <input
-                  value={cleanupConfirm}
-                  onChange={(e) => setCleanupConfirm(e.target.value)}
-                  autoComplete="off"
-                  placeholder={displayText(cleanupMonth ? 'supprimer' : 'réinitialiser')}
-                />
-              </label>
-              <div className="bank-cleanup-actions">
-                <button
-                  className="bank-danger-button"
-                  type="button"
-                  disabled={busy || cleanupConfirm !== (cleanupMonth ? 'supprimer' : 'réinitialiser')}
-                  onClick={() => void cleanBankData()}
-                >
-                  <Trash2 size={15} />
-                  {busy ? 'Suppression…' : cleanupMonth ? 'Supprimer la période' : 'Tout réinitialiser'}
-                </button>
-                <button
-                  className="secondary"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setCleanupOpen(false);
-                    setCleanupConfirm('');
-                  }}
-                >
-                  Annuler
-                </button>
-              </div>
-              <small>
-                {isHouseholdOwner && cleanupScope === 'household'
-                  ? 'En tant que propriétaire, vous agissez sur tous les comptes du foyer.'
-                  : 'Vous agissez sur les comptes que vous gérez dans l’application.'}{' '}
-                Cette suppression est définitive.
-              </small>
-            </div>
-          )}
-        </section>
+        <BankDataCleanup
+          householdId={householdId}
+          userId={userId}
+          isHouseholdOwner={isHouseholdOwner}
+          accounts={accounts}
+          months={transactions.map((row) => row.transaction_date.slice(0, 7))}
+          onDeleted={refresh}
+          busy={busy}
+          setBusy={setBusy}
+          setError={setError}
+          setNotice={setNotice}
+        />
       )}
     </div>
   );

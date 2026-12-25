@@ -1,6 +1,9 @@
 import { displayText } from '../../lib/text';
 import { useState } from 'react';
 import { supabase } from '../../lib/client';
+
+// Historique des modifications d'opérations, écrit par la base.
+
 type Change = {
   id: string;
   entry_id: string;

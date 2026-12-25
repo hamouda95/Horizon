@@ -1,3 +1,5 @@
+// Valeur d'un placement lue dans un relevé (PEE, PER…) : elle met à jour un avoir, sans créer d'opération.
+
 export type AssetValuation = {
   kind: 'investment';
   asOf: string;

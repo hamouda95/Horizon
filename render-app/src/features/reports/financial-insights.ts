@@ -1,6 +1,9 @@
 import type { Entry } from '../../hooks/household-data';
 import { financialPeriod } from '../../lib/finance-engine';
 import { shiftMonth } from '../../lib/period';
+
+// Dépenses attendues d'ici la fin du mois et montants inhabituels, d'après les mois précédents.
+
 const median = (values: number[]) => {
   const s = [...values].sort((a, b) => a - b);
   return s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2);

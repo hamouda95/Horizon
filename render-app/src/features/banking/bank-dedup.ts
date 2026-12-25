@@ -1,3 +1,5 @@
+// Reconnaît une opération déjà importée, même si la banque l'exporte autrement ou avec un jour de décalage.
+
 export function canonicalFingerprint(value: string) {
   const result = value.replace(/\|id:.*$/, '|occurrence:1');
   return result.startsWith('row:') && !/\|occurrence:[0-9]+$/.test(result)

@@ -1,0 +1,148 @@
+import { expect, it } from 'vitest';
+import {
+  allocationFor,
+  changedIds,
+  classificationChanged,
+  outdatedRules,
+  planRuleApplication,
+  ruleKey,
+  rulesFromCorrections,
+  type Classified,
+} from './learning';
+import { matchMerchantRule, transactionMerchantKey, type MerchantKnowledgeRule } from './merchant-knowledge';
+
+let n = 0;
+const op = (label: string, amount: number, x: Partial<Classified> = {}): Classified => ({
+  id: 'o' + n++,
+  kind: 'expense',
+  label,
+  amount,
+  date: '2026-12-11',
+  categoryId: 'divers',
+  subcategoryId: null,
+  flowType: 'standard',
+  incomeAllocation: 'calendar',
+  ...x,
+});
+const pay = (amount: number, x: Partial<Classified> = {}) =>
+  op('VIR SEPA SOCIETE FICTIVE', amount, { kind: 'income', categoryId: 'salaire', date: '2026-11-27', ...x });
+/** Règles du foyer après apprentissage, comme les remplace la base. */
+const after = (rules: MerchantKnowledgeRule[], learned: MerchantKnowledgeRule[]) => [
+  ...rules.filter((r) => !learned.some((l) => ruleKey(l) === ruleKey(r))),
+  ...learned,
+];
+
+it('distingue le salaire et le petit remboursement d’un même payeur', () => {
+  const history = [pay(332500), pay(331000), pay(340000)],
+    known = rulesFromCorrections([history[0]], [], history);
+  expect(known.map((r) => [r.category_id, r.amount_cents])).toEqual([['salaire', null]]);
+
+  const refund = pay(10800, { categoryId: 'remboursements', flowType: 'refund' }),
+    rules = after(known, rulesFromCorrections([refund], known, [...history, refund]));
+  const guess = (cents: number) =>
+    matchMerchantRule('VIR INST SOCIETE FICTIVE', 'income', rules, cents)?.category_id;
+  expect([guess(335000), guess(10800), guess(11500)]).toEqual([
+    'salaire',
+    'remboursements',
+    'remboursements',
+  ]);
+  // Appliquer les règles au passé ne casse aucune des deux corrections.
+  expect(changedIds(planRuleApplication([...history, refund], rules))).toEqual([]);
+});
+
+it('laisse la dernière correction remplacer l’ancienne règle', () => {
+  const rules = rulesFromCorrections([op('CARTE CANTINE', 1200, { categoryId: 'loisirs' })], [], []);
+  const past = op('CARTE CANTINE', 1150, { categoryId: 'loisirs' }),
+    fixed = op('CARTE CANTINE', 1250, { categoryId: 'courses' });
+  const learned = rulesFromCorrections([fixed], rules, [past, fixed]),
+    next = after(rules, learned);
+  expect(next).toHaveLength(1);
+  expect(next[0].category_id).toBe('courses');
+  expect(planRuleApplication([past, fixed], next, learned).changes).toEqual([
+    {
+      patch: {
+        category_id: 'courses',
+        subcategory_id: null,
+        flow_type: 'standard',
+        income_allocation: 'calendar',
+      },
+      ids: [past.id],
+    },
+  ]);
+});
+
+it('respecte la portée choisie par l’utilisateur', () => {
+  const e = op('CLUB FICTIF', 4000, { categoryId: 'sport' });
+  expect(rulesFromCorrections([e], [], [], 'amount')[0].amount_cents).toBe(4000);
+  const other = op('CLUB FICTIF', 90000, { categoryId: 'voyage' });
+  expect(rulesFromCorrections([e], [], [other])[0].amount_cents).toBe(4000);
+  expect(rulesFromCorrections([e], [], [other], 'payee')[0].amount_cents).toBeNull();
+});
+
+it('met à jour la règle d’un montant proche au lieu d’en créer une deuxième', () => {
+  const first = rulesFromCorrections([op('CLUB FICTIF', 4000, { categoryId: 'sport' })], [], [], 'amount');
+  expect(
+    rulesFromCorrections([op('CLUB FICTIF', 4200, { categoryId: 'loisirs' })], first, [], 'amount')[0],
+  ).toMatchObject({ amount_cents: 4000, category_id: 'loisirs' });
+});
+
+it('n’apprend ni une opération à vérifier, ni un prêt, ni un virement anonyme, ni une contradiction', () => {
+  const learn = (...rows: Classified[]) => rulesFromCorrections(rows, [], []);
+  expect(learn(op('CLUB FICTIF', 4000, { flowType: 'review' }))).toEqual([]);
+  expect(learn(op('VIR CLUB FICTIF', 4000, { flowType: 'loan' }))).toEqual([]);
+  expect(learn(op('VIR SEPA INST EMIS', 4000))).toEqual([]);
+  expect(
+    learn(op('CLUB FICTIF', 4000, { categoryId: 'a' }), op('CLUB FICTIF', 4100, { categoryId: 'b' })),
+  ).toEqual([]);
+});
+
+it('retient le salaire de fin de mois, sans déplacer celui reçu en début de mois', () => {
+  const [rule] = rulesFromCorrections([pay(332500, { incomeAllocation: 'next_month' })], [], []);
+  expect(rule.income_allocation).toBe('next_month');
+  expect(allocationFor(rule, '2026-12-31', 'standard')).toBe('next_month');
+  expect(allocationFor(rule, '2027-01-02', 'standard')).toBe('calendar');
+  expect(allocationFor(rule, '2026-12-31', 'refund')).toBe('calendar');
+  expect(allocationFor(null, '2026-12-31', 'standard')).toBe('calendar');
+});
+
+it('garde le mois choisi quand la règle n’en parle pas, et la sous-catégorie quand la catégorie ne change pas', () => {
+  const [rule] = rulesFromCorrections([pay(332500)], [], []);
+  expect(
+    changedIds(
+      planRuleApplication([pay(332500, { incomeAllocation: 'next_month', subcategoryId: 'prime' })], [rule]),
+    ),
+  ).toEqual([]);
+});
+
+it('ne voit une correction que si le classement change', () => {
+  const e = op('CLUB FICTIF', 4000);
+  expect(classificationChanged(e, { ...e, label: 'Autre nom', date: '2026-12-12' })).toBe(false);
+  expect(classificationChanged(e, { ...e, subcategoryId: 's' })).toBe(true);
+});
+
+it('identifie le payeur sans le mois écrit dans le libellé', () => {
+  expect(transactionMerchantKey('Loyer Novembre')).toBe('loyer');
+  expect(transactionMerchantKey('VIR SALAIRE NOVEMBRE 2026 SOCIETE')).toBe('salaire');
+  expect(transactionMerchantKey('VIR SEPA EMIS')).toBeNull();
+});
+
+it('retire l’ancienne règle qui referait l’erreur corrigée', () => {
+  const rule = (merchant_key: string, amount_cents: number | null = null): MerchantKnowledgeRule => ({
+    merchant_key,
+    merchant_label: merchant_key,
+    kind: 'expense',
+    category_id: 'loisirs',
+    subcategory_id: null,
+    sample_count: 1,
+    flow_type: 'standard',
+    amount_cents,
+  });
+  const fixed = op('CARTE CANTINE CENTRALE PARIS NORD', 1200, { categoryId: 'courses' }),
+    known = [rule('cantine centrale paris nord'), rule('cantine centrale paris', 1100), rule('autre club')];
+  const learned = rulesFromCorrections([fixed], known, []),
+    outdated = outdatedRules([fixed], learned, known);
+  expect(outdated).toEqual(known.slice(0, 2));
+  const next = [...known.filter((r) => !outdated.includes(r)), ...learned];
+  expect(matchMerchantRule(fixed.label, 'expense', next, fixed.amount)?.category_id).toBe('courses');
+  expect(outdatedRules([op('CLUB SANS LEÇON', 500)], learned, known)).toEqual([]);
+});

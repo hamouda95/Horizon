@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { displayText } from '../lib/text';
 
+// Barre de recherche et de filtres des listes. Les filtres actifs restent visibles et se retirent un par un.
+
 export type FilterOption = { value: string; label: string; group?: string };
 export type FilterField = {
   key: string;

@@ -6,7 +6,7 @@ import {
   unattachedForBorrower,
 } from './loan-insights';
 
-const loan = { id: 'L', borrower: 'Hamza KOUBAA' };
+const loan = { id: 'L', borrower: 'Hamza MARTEL' };
 const op = (
   id: string,
   label: string,
@@ -31,15 +31,15 @@ const op = (
 });
 
 it('reconnaît le nom de la personne dans un libellé', () => {
-  expect(namesBorrower('VIR INST HAMZA KOUBAA', 'Hamza KOUBAA')).toBe(true);
-  expect(namesBorrower('Virement instantané Koubaa', 'Hamza Koubaa')).toBe(true);
-  expect(namesBorrower('CB HAMZAOUI MARKET', 'Hamza Koubaa')).toBe(false);
+  expect(namesBorrower('VIR INST HAMZA MARTEL', 'Hamza MARTEL')).toBe(true);
+  expect(namesBorrower('Virement instantané Martel', 'Hamza Martel')).toBe(true);
+  expect(namesBorrower('CB HAMZAOUI MARKET', 'Hamza Martel')).toBe(false);
 });
 
 it('liste les opérations au nom de la personne non rattachées', () => {
   const entries = [
-    op('a', 'Virement instantané Hamza Koubaa', 45000, '2026-09-11', { bankTransactionId: 't1' }),
-    op('b', 'Virement instantané Hamza Koubaa', 55000, '2026-09-11', {
+    op('a', 'Virement instantané Hamza Martel', 45000, '2026-09-11', { bankTransactionId: 't1' }),
+    op('b', 'Virement instantané Hamza Martel', 55000, '2026-09-11', {
       loanId: 'L',
       bankTransactionId: 't2',
       flowType: 'loan',
@@ -52,8 +52,8 @@ it('liste les opérations au nom de la personne non rattachées', () => {
 it('repère une saisie manuelle qui double un vrai virement', () => {
   const entries = [
     op('manual', 'Prêt', 45000, '2026-11-01', { loanId: 'L', flowType: 'loan' }),
-    op('real', 'Virement instantané Hamza Koubaa', 45000, '2026-09-11', { bankTransactionId: 't1' }),
-    op('other', 'Virement Hamza Koubaa', 12000, '2026-09-20', { bankTransactionId: 't3' }),
+    op('real', 'Virement instantané Hamza Martel', 45000, '2026-09-11', { bankTransactionId: 't1' }),
+    op('other', 'Virement Hamza Martel', 12000, '2026-09-20', { bankTransactionId: 't3' }),
   ];
   expect(likelyDuplicates(entries, loan).map((p) => [p.manual.id, p.real.id])).toEqual([['manual', 'real']]);
   expect(
@@ -65,7 +65,7 @@ it('repère une saisie manuelle qui double un vrai virement', () => {
 });
 
 it('signale une créance antérieure qui double un virement rattaché', () => {
-  const linked = op('v', 'Virement instantané Hamza Koubaa', 55000, '2026-09-11', {
+  const linked = op('v', 'Virement instantané Hamza Martel', 55000, '2026-09-11', {
     loanId: 'L',
     bankTransactionId: 't2',
     flowType: 'loan',

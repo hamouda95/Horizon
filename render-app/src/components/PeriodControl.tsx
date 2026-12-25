@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { shiftMonth } from '../lib/period';
 
+// Choix du mois affiché, avec mois précédent et suivant.
+
 export default function PeriodControl({
   month,
   setMonth,

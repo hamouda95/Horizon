@@ -1,4 +1,7 @@
 import type { FlowType } from './flow';
+
+// Objectif d'épargne appliqué aux revenus, et répartition des dépenses par catégorie.
+
 export function savingsBudget(income: number, expense: number, rateBps: number | null) {
   if (
     rateBps === null ||
@@ -18,42 +21,6 @@ export function savingsBudget(income: number, expense: number, rateBps: number |
     spending,
     remaining: spending - expense,
     consumed: spending > 0 ? (expense / spending) * 100 : null,
-  };
-}
-export type MonthlyBudgetStatus = {
-  spentCents: number;
-  budgetCents: number;
-  remainingCents: number;
-  percent: number | null;
-  thresholdReached: boolean;
-  overBudget: boolean;
-};
-export function monthlyBudgetStatus(
-  spentCents: number,
-  budgetCents: number | null,
-  thresholdPercent = 80,
-): MonthlyBudgetStatus | null {
-  if (
-    budgetCents === null ||
-    !Number.isSafeInteger(spentCents) ||
-    spentCents < 0 ||
-    !Number.isSafeInteger(budgetCents) ||
-    budgetCents < 0 ||
-    !Number.isInteger(thresholdPercent) ||
-    thresholdPercent < 1 ||
-    thresholdPercent > 100
-  )
-    return null;
-  const overBudget = spentCents > budgetCents;
-  const thresholdReached =
-    budgetCents === 0 ? overBudget : spentCents * 100 >= budgetCents * thresholdPercent;
-  return {
-    spentCents,
-    budgetCents,
-    remainingCents: budgetCents - spentCents,
-    percent: budgetCents === 0 ? null : (spentCents / budgetCents) * 100,
-    thresholdReached,
-    overBudget,
   };
 }
 export function expenseDistribution(

@@ -53,7 +53,7 @@ it('sépare les devises et conserve deux comptes de même nature dans une banque
 it('sépare les comptes par personne et filtre ceux d’une personne ou communs', () => {
   const owned = [
     {
-      name: 'Courant Mohamed',
+      name: 'Courant Tristan',
       source_name: 'BNP',
       account_type: 'checking',
       currency: 'EUR',
@@ -61,7 +61,7 @@ it('sépare les comptes par personne et filtre ceux d’une personne ou communs'
       owner_person_id: 'm',
     },
     {
-      name: 'Livret Lynda',
+      name: 'Livret Sonia',
       source_name: 'BNP',
       account_type: 'savings',
       currency: 'EUR',
@@ -85,7 +85,7 @@ it('sépare les comptes par personne et filtre ceux d’une personne ou communs'
       owner_person_id: 'gone',
     },
   ];
-  const names: Record<string, string> = { m: 'Mohamed', l: 'Lynda' };
+  const names: Record<string, string> = { m: 'Tristan', l: 'Sonia' };
   const g = accountGroups(
     owned,
     'person',
@@ -94,11 +94,11 @@ it('sépare les comptes par personne et filtre ceux d’une personne ou communs'
     (id) => names[id],
   );
   expect(g.map((x) => [x.label, x.totals[0].known])).toEqual([
-    ['Lynda', 500],
-    ['Mohamed', 1000],
+    ['Sonia', 500],
+    ['Tristan', 1000],
     [sharedOwnerLabel, 250],
   ]);
-  expect(accountsOfPerson(owned, 'm').map((a) => a.name)).toEqual(['Courant Mohamed']);
+  expect(accountsOfPerson(owned, 'm').map((a) => a.name)).toEqual(['Courant Tristan']);
   expect(accountsOfPerson(owned, SHARED_OWNER, (id) => id in names).map((a) => a.name)).toEqual([
     'Joint',
     'Ancien',

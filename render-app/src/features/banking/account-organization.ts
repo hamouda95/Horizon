@@ -1,3 +1,5 @@
+// Regroupe les comptes par banque, par type ou par titulaire, et additionne leurs soldes connus.
+
 const searchText = (s: string) =>
   s
     .normalize('NFD')

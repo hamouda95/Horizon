@@ -45,8 +45,8 @@ it('rapproche un paiement par carte exporté deux fois avec un jour d’écart, 
   expect(shiftedDuplicatePairs([t('x', '2026-09-21'), t('y', '2026-09-23')])).toEqual([]);
   expect(
     shiftedDuplicatePairs([
-      t('x', '2026-09-21', 'VIR INST MOHAMED'),
-      t('y', '2026-09-22', 'VIR INST MOHAMED'),
+      t('x', '2026-09-21', 'VIR INST TRISTAN'),
+      t('y', '2026-09-22', 'VIR INST TRISTAN'),
     ]),
   ).toEqual([]);
   expect(shiftedDuplicatePairs([t('x', '2026-09-21'), t('y', '2026-09-22', undefined, -1200)])).toEqual([]);

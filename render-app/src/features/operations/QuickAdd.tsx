@@ -4,6 +4,8 @@ import CategoryPicker from '../../components/CategoryPicker';
 import { parseEuroCents } from '../../lib/money';
 import { localToday } from '../../lib/dates';
 
+// Ajout rapide d'une opération en quatre champs.
+
 export type QuickEntry = {
   kind: 'income' | 'expense';
   label: string;

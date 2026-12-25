@@ -1,6 +1,8 @@
 import { budgetMonth } from '../../lib/period';
 import type { Entry } from '../../hooks/household-data';
 
+// Calcul du budget annuel : montant d'un poste par mois selon son rythme, et comparaison au réel.
+
 export type Cadence = 'weekly' | 'monthly' | 'once';
 export type LineOrigin = 'given' | 'estimate' | 'todo';
 export type BudgetLine = {

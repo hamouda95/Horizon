@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import { strict as assert } from 'node:assert';
-import { savingsBudget, expenseDistribution, monthlyBudgetStatus } from './financial.ts';
+import { savingsBudget, expenseDistribution } from './financial.ts';
 test('la dépense disponible exclut l’objectif d’épargne', () => {
   const x = savingsBudget(300000, 88800, 2000)!;
   assert.equal(x.savings, 60000);
@@ -34,21 +34,4 @@ test('la répartition ne compte que les dépenses réelles positives', () => {
       ['Courses', 300],
     ],
   );
-});
-
-test('le seuil mensuel se déclenche exactement à 80 % du plafond en centimes', () => {
-  assert.equal(monthlyBudgetStatus(7999, 10000)?.thresholdReached, false);
-  assert.equal(monthlyBudgetStatus(8000, 10000)?.thresholdReached, true);
-  assert.equal(monthlyBudgetStatus(8000, 10000)?.remainingCents, 2000);
-});
-test('un budget nul signale la première dépense et un dépassement reste visible', () => {
-  assert.equal(monthlyBudgetStatus(0, 0)?.thresholdReached, false);
-  assert.equal(monthlyBudgetStatus(1, 0)?.overBudget, true);
-  assert.equal(monthlyBudgetStatus(12000, 10000)?.percent, 120);
-  assert.equal(monthlyBudgetStatus(12000, 10000)?.remainingCents, -2000);
-});
-test('sans plafond ou montants invalides, aucun pourcentage trompeur', () => {
-  assert.equal(monthlyBudgetStatus(100, null), null);
-  assert.equal(monthlyBudgetStatus(-1, 100), null);
-  assert.equal(monthlyBudgetStatus(1, 1.5), null);
 });

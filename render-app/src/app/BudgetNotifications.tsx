@@ -5,6 +5,9 @@ import type { Entry } from '../hooks/household-data';
 import type { CategoryBudget } from '../hooks/useCategoryBudgets';
 import { categorySpending, type BudgetCategory } from '../features/overview/CategoryBudgetSummary';
 import { categoryBudgetProgress } from '../features/overview/overview-metrics';
+
+// Cloche du haut : catégories qui ont atteint 90 % de leur plafond ce mois-ci. Rien n'est envoyé par e-mail.
+
 export default function BudgetNotifications({
   householdId,
   categories,

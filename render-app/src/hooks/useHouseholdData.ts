@@ -8,6 +8,8 @@ import { importanceByCategory, orderByImportance } from '../features/categories/
 import { localToday } from '../lib/dates';
 import type { Entry, Home } from './household-data';
 
+// Charge toutes les données du foyer choisi, et les recharge dès qu'un membre modifie quelque chose.
+
 export type HouseholdChoice = {
   id: string;
   name: string;

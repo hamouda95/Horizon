@@ -1,35 +1,37 @@
-import { appCurrency } from '../../lib/currency';
-import { displayText, plural } from '../../lib/text';
-import { ModuleHeader, MetricStrip } from '../../components/ModuleUI';
-import EntryChangeHistory from './EntryChangeHistory';
-import { runInBatches } from './bulk';
-import { localToday } from '../../lib/dates';
-import { useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Entry, HouseholdPerson } from '../../hooks/household-data';
-import { flowTypeLabels, flowTypeLabel, summarizeFlows, type FlowType } from '../../lib/flow';
-import { appLocale } from '../../lib/locale';
-import { supabase } from '../../lib/client';
-import PeriodControl from '../../components/PeriodControl';
+import { useEffect, useMemo, useState } from 'react';
 import CategoryDonut from '../../components/CategoryDonut';
-import { likelyInternal } from './review-hints';
-import { transferPairs } from './transfer-pairs';
-import { entryStatus, mergeManualIntoImported, reconcileCandidates, statementCoverage } from './reconcile';
-import FilterBar, { type FilterField } from '../../components/FilterBar';
 import CategoryPicker from '../../components/CategoryPicker';
+import FilterBar, { type FilterField } from '../../components/FilterBar';
+import { MetricStrip, ModuleHeader } from '../../components/ModuleUI';
+import PeriodControl from '../../components/PeriodControl';
 import { SortButton, ariaSort, sortRows, type SortState } from '../../components/SortHeader';
+import type { Entry, HouseholdPerson } from '../../hooks/household-data';
 import { useAccountDirectory } from '../../hooks/useAccountDirectory';
+import { balancesAt, periodEnd } from '../../lib/account-history';
+import { supabase } from '../../lib/client';
+import { appCurrency } from '../../lib/currency';
+import { localToday } from '../../lib/dates';
+import { translateDisplayed } from '../../lib/dom-translation';
 import {
-  activeFilterCount,
   emptyEntryFilters,
   entryPerson,
   matchesFilters,
   matchesQuery,
-  type EntryFilterValues,
   type EntryContext,
+  type EntryFilterValues,
 } from '../../lib/entry-filters';
-import { translateDisplayed } from '../../lib/dom-translation';
-import { balancesAt, periodEnd } from '../../lib/account-history';
+import { flowTypeLabel, flowTypeLabels, summarizeFlows, type FlowType } from '../../lib/flow';
+import { appLocale } from '../../lib/locale';
+import { displayText, plural } from '../../lib/text';
+import EntryChangeHistory from './EntryChangeHistory';
+import { runInBatches } from './bulk';
+import { entryStatus, mergeManualIntoImported, reconcileCandidates, statementCoverage } from './reconcile';
+import { likelyInternal } from './review-hints';
+import { transferPairs } from './transfer-pairs';
+
+// Registre des entrées ou des sorties : filtres, actions groupées, rapprochement des saisies avec la banque.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);
@@ -53,6 +55,7 @@ export default function OperationsPage({
   onEdit,
   onAdd,
   onChanged,
+  onLearn,
 }: {
   householdId: string;
   entries: Entry[];
@@ -65,6 +68,8 @@ export default function OperationsPage({
   onEdit: (entry: Entry) => void;
   onAdd?: () => void;
   onChanged: () => Promise<unknown>;
+  /** Retient une correction groupée, pour que les prochains imports la suivent. */
+  onLearn?: (corrected: Entry[]) => Promise<void>;
 }) {
   const storageKey = `horizon.filters.operations.${householdId}.${kind || 'all'}`;
   const [filters, setFilters] = useState<EntryFilterValues>(() => readFilters(storageKey)),
@@ -143,7 +148,7 @@ export default function OperationsPage({
       () =>
         likelyInternal(
           entries.filter((e) => !kind || e.kind === kind),
-          people.filter((p) => p.active).map((p) => p.name),
+          people,
         ),
       [entries, kind, people],
     ),
@@ -242,7 +247,8 @@ export default function OperationsPage({
       return next;
     });
   }
-  async function apply(ids = chosen.map((e) => e.id), act = action, val = value) {
+  const picked = chosen.map((e) => e.id);
+  async function apply(ids = picked, act = action, val = value) {
     if (busy || !ids.length) return;
     if (
       act === 'delete' &&
@@ -288,6 +294,17 @@ export default function OperationsPage({
       } else {
         setSelected(new Set());
         setNotice(`${done(result.processed)}.`);
+        // Un choix fait à la main s'apprend ; une paire de virements reconnue par ses montants, non.
+        if (onLearn && ids === picked && (act === 'category' || act === 'flow')) {
+          const category = categories.find((c) => c.id === val);
+          await onLearn(
+            chosen.map((e) =>
+              act === 'category' && category
+                ? { ...e, categoryId: category.id, category: category.name, subcategoryId: null }
+                : { ...e, flowType: val as FlowType, incomeAllocation: 'calendar' },
+            ),
+          );
+        }
       }
       await onChanged();
     } catch (e) {
@@ -360,12 +377,12 @@ export default function OperationsPage({
     { key: 'to', label: 'Au', type: 'date', hidden: filters.period !== 'range' },
     {
       key: 'person',
-      label: 'Personne',
+      label: 'Argent de',
       type: 'select',
       options: [
         { value: '', label: 'Tout le foyer' },
         ...people.filter((p) => p.active).map((p) => ({ value: p.id, label: p.name })),
-        { value: 'common', label: 'En commun' },
+        { value: 'common', label: 'Sans titulaire' },
       ],
     },
     {

@@ -1,5 +1,8 @@
 import { budgetMonth } from '../lib/period.ts';
 import type { BudgetEntry } from '../lib/period.ts';
+
+// Pistes de la page « Astuces », calculées sur les opérations de l'année. Aucune ne dépend d'un service extérieur.
+
 export type TipEntry = BudgetEntry & { id: string; label: string; category: string };
 export type Tip = {
   id: string;

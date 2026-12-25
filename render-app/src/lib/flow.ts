@@ -1,3 +1,6 @@
+// Natures d'opération et totaux par nature. C'est ici que se décide ce qui compte comme revenu, dépense ou ni l'un
+// ni l'autre : un virement interne, une épargne ou une opération à vérifier n'est jamais une dépense.
+
 export type FlowType = 'standard' | 'transfer' | 'refund' | 'savings' | 'investment' | 'review' | 'loan';
 export const flowTypeLabels: Record<FlowType, string> = {
   standard: 'Entrée ou sortie courante',
@@ -23,7 +26,12 @@ export function flowTypeLabel(value: FlowType, kind: 'income' | 'expense') {
   if (value === 'standard') return kind === 'income' ? 'Entrée courante' : 'Sortie de consommation';
   return flowTypeLabels[value];
 }
-export type FlowEntry = { kind: 'income' | 'expense'; amount: number; flowType?: FlowType };
+export type FlowEntry = {
+  kind: 'income' | 'expense';
+  amount: number;
+  flowType?: FlowType;
+  betweenMembers?: boolean;
+};
 export type FlowTotals = {
   income: number;
   expense: number;
@@ -33,6 +41,9 @@ export type FlowTotals = {
   moneyOut: number;
   refundsReceived: number;
   refundsReversed: number;
+  /** Échanges avec les autres membres, dans une vue personnelle seulement. */
+  membersReceived: number;
+  membersSent: number;
   transfersReceived: number;
   transfersSent: number;
   savingsDeposits: number;
@@ -54,6 +65,8 @@ export function summarizeFlows(entries: FlowEntry[]): FlowTotals {
     moneyOut: 0,
     refundsReceived: 0,
     refundsReversed: 0,
+    membersReceived: 0,
+    membersSent: 0,
     transfersReceived: 0,
     transfersSent: 0,
     savingsDeposits: 0,
@@ -76,6 +89,9 @@ export function summarizeFlows(entries: FlowEntry[]): FlowTotals {
     } else if (type === 'refund') {
       if (entry.kind === 'income') totals.refundsReceived += entry.amount;
       else totals.refundsReversed += entry.amount;
+    } else if (type === 'transfer' && entry.betweenMembers) {
+      if (entry.kind === 'income') totals.membersReceived += entry.amount;
+      else totals.membersSent += entry.amount;
     } else if (type === 'transfer') {
       if (entry.kind === 'income') totals.transfersReceived += entry.amount;
       else totals.transfersSent += entry.amount;
@@ -101,6 +117,8 @@ export function summarizeFlows(entries: FlowEntry[]): FlowTotals {
     totals.investmentDeposits +
     totals.investmentWithdrawals -
     totals.loanAdvances +
-    totals.loanRepayments;
+    totals.loanRepayments +
+    totals.membersReceived -
+    totals.membersSent;
   return totals;
 }

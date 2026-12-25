@@ -7,6 +7,8 @@ import type { Tables } from '../../lib/database.types';
 import { collectPages } from '../../lib/pagination';
 import { supabase } from '../../lib/client';
 
+// Documents partagés du foyer. Les fichiers sont dans un espace privé, accessible aux seuls membres.
+
 type DocumentRow = Pick<
   Tables<'household_documents'>,
   | 'id'
@@ -102,18 +104,16 @@ export default function HouseholdDocumentsPage({
         .from('household_documents')
         .upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
-      const { error: insertError } = await supabase
-        .from('household_documents')
-        .insert({
-          household_id: householdId,
-          uploaded_by: userId,
-          file_name: file.name.slice(0, 180),
-          storage_path: path,
-          mime_type: file.type,
-          file_size_bytes: file.size,
-          document_type: type,
-          note: note.trim().slice(0, 180) || null,
-        });
+      const { error: insertError } = await supabase.from('household_documents').insert({
+        household_id: householdId,
+        uploaded_by: userId,
+        file_name: file.name.slice(0, 180),
+        storage_path: path,
+        mime_type: file.type,
+        file_size_bytes: file.size,
+        document_type: type,
+        note: note.trim().slice(0, 180) || null,
+      });
       if (insertError) {
         await supabase.storage.from('household_documents').remove([path]);
         throw insertError;

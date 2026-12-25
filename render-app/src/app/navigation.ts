@@ -16,6 +16,8 @@ import {
   Wallet,
 } from 'lucide-react';
 
+// Registre des pages : nom, rubrique du menu, icône et adresse. Ajouter une page commence ici.
+
 export const pageRegistry = [
   { name: 'Vue d’ensemble', section: 'ACCUEIL', icon: LayoutDashboard },
   { name: 'Mon mois', section: 'ACCUEIL', icon: ListTree },

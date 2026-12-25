@@ -11,6 +11,9 @@ import { localToday } from '../../lib/dates';
 import { loanErrorMessage, repaymentStatus } from './loan-corrections';
 import OperationPicker from './OperationPicker';
 import { likelyDuplicates, openingLooksDuplicated, unattachedForBorrower } from './loan-insights';
+
+// Page « Prêts et créances » : argent prêté, remboursements reçus et reste dû.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);
 export default function LoansPage({

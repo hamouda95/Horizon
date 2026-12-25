@@ -22,7 +22,7 @@ const nameTokens = (name: string) =>
 export const amountIsClose = (amount: number, target: number) =>
   target > 0 && Math.abs(amount - target) <= Math.max(100, Math.round(target * 0.1));
 
-/** Free-text filter on label, date or amount ("450", "450,00", "koubaa", "2026-09"). */
+/** Free-text filter on label, date or amount ("450", "450,00", "martel", "2026-09"). */
 export function matchesQuery(entry: Candidate, query: string) {
   const q = fold(query);
   if (!q) return true;

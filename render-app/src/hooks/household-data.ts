@@ -5,6 +5,8 @@ import type { ExpenseType } from '../lib/expense-types';
 import { isFlowType } from '../lib/flow';
 import type { FlowType } from '../lib/flow';
 
+// Types des données du foyer et lecture de la base par pages, avec contrôle de chaque ligne reçue.
+
 type HouseholdTable = 'categories' | 'subcategories' | 'entries' | 'monthly_budgets';
 type CategoryRow = Pick<Tables<'categories'>, 'id' | 'name' | 'kind' | 'active'>;
 type SubcategoryRow = Pick<Tables<'subcategories'>, 'id' | 'name' | 'category_id' | 'active'>;
@@ -66,6 +68,8 @@ export type Entry = {
   accountId?: string | null;
   loanId?: string | null;
   paymentMethod?: string | null;
+  /** Virement vers ou depuis un autre membre du foyer ; posé seulement dans une vue personnelle. */
+  betweenMembers?: boolean;
 };
 export type Home = {
   id: string;

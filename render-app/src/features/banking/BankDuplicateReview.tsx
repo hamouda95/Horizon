@@ -4,6 +4,9 @@ import { supabase } from '../../lib/client';
 import type { Entry } from '../../hooks/household-data';
 import { appLocale } from '../../lib/locale';
 import { shiftedDuplicatePairs } from './bank-dedup';
+
+// Doublons possibles entre relevés. Rien n'est supprimé sans choix explicite de l'opération à garder.
+
 type Transaction = {
   id: string;
   bank_account_id: string;

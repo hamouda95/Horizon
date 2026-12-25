@@ -6,6 +6,8 @@ import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { flowTypeLabel, flowTypeLabels, type FlowType } from '../../lib/flow';
 
+// Fiche d'une opération (affichage seulement). Les valeurs et l'enregistrement sont dans useEntryForm.ts.
+
 type EntryKind = 'income' | 'expense';
 type Frequency = 'monthly' | 'annual';
 type Allocation = 'calendar' | 'next_month';
@@ -280,7 +282,7 @@ export default function EntryDialog({
               onChange={(event) => {
                 const next = event.target.value as FlowType;
                 setFlowType(next);
-                if (next !== 'standard') setExpenseType('');
+                if (next !== 'standard' && next !== 'transfer') setExpenseType('');
               }}
             >
               {(Object.keys(flowTypeLabels) as FlowType[]).map((value) => (
@@ -321,7 +323,7 @@ export default function EntryDialog({
               </select>
             </label>
           )}
-          {kind === 'expense' && flowType === 'standard' && (
+          {kind === 'expense' && (flowType === 'standard' || flowType === 'transfer') && (
             <label>
               Type de dépense
               <select

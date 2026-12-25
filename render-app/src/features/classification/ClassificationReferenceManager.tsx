@@ -5,17 +5,25 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { classificationReference, referenceTaxonomy } from './classification-reference';
 import { alignTaxonomy } from '../categories/category-synonyms';
 import { normalizeMerchant, type MerchantKnowledgeRule } from './merchant-knowledge';
-import { changedOperationCount, planRuleApplication, ruleKey, type RuleTarget } from './rule-application';
-import { runInBatches } from '../operations/bulk';
+import { changedIds, planRuleApplication, ruleKey, type Classified } from './learning';
+import { applyRulePlan, deleteRules, loadRules as fetchRules, saveRules } from './rule-store';
+import { appCurrency } from '../../lib/currency';
+import { appLocale } from '../../lib/locale';
+import { parseEuroCents } from '../../lib/money';
 import { flowTypeLabels, type FlowType } from '../../lib/flow';
 import { supabase } from '../../lib/client';
+
+// Règles du foyer : les voir, les modifier, les supprimer et les appliquer aux opérations existantes.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 type Subcategory = { id: string; name: string; category_id: string; active: boolean };
-const RULE_COLUMNS = 'merchant_key,merchant_label,kind,category_id,subcategory_id,sample_count,flow_type';
 // Same labels as the register; a loan needs a specific loan, so it cannot be a rule.
 const flowOptions = (Object.entries(flowTypeLabels) as Array<[FlowType, string]>).filter(
   ([value]) => value !== 'loan',
 );
+
+const money = (cents: number) =>
+  new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(cents / 100);
 
 /** Household categorisation rules: "label contains X → category, subcategory, nature". Rules override the general dictionary. */
 export default function ClassificationReferenceManager({
@@ -33,7 +41,7 @@ export default function ClassificationReferenceManager({
   categories: Category[];
   subcategories: Subcategory[];
   rules?: MerchantKnowledgeRule[];
-  entries?: RuleTarget[];
+  entries?: Classified[];
   open?: boolean;
   onChanged: () => Promise<void>;
 }) {
@@ -42,6 +50,8 @@ export default function ClassificationReferenceManager({
     [category, setCategory] = useState(''),
     [subcategory, setSubcategory] = useState(''),
     [flow, setFlow] = useState<FlowType>('standard'),
+    [amount, setAmount] = useState(''),
+    [nextMonth, setNextMonth] = useState(false),
     [editing, setEditing] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -55,13 +65,11 @@ export default function ClassificationReferenceManager({
     [filter, setFilter] = useState('');
   const loadRules = useCallback(async () => {
     if (providedRules) return;
-    const { data, error } = await supabase
-      .from('household_merchant_rules')
-      .select(RULE_COLUMNS)
-      .eq('household_id', householdId)
-      .order('merchant_label');
-    if (error) setError(error.message);
-    else setLoadedRules((data || []) as MerchantKnowledgeRule[]);
+    try {
+      setLoadedRules(await fetchRules(householdId));
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }, [householdId, providedRules]);
   useEffect(() => {
     void loadRules();
@@ -83,7 +91,7 @@ export default function ClassificationReferenceManager({
       .sort((a, b) => a.merchant_label.localeCompare(b.merchant_label, 'fr'));
   }, [rules, filter, categories]);
   const plan = useMemo(() => (entries ? planRuleApplication(entries, rules) : null), [entries, rules]);
-  const pending = plan ? changedOperationCount(plan) : 0;
+  const pending = plan ? changedIds(plan).length : 0;
   useEffect(() => {
     const keys = new Set(rules.map(ruleKey));
     setSelected((current) => new Set([...current].filter((k) => keys.has(k))));
@@ -112,6 +120,8 @@ export default function ClassificationReferenceManager({
     setCategory('');
     setSubcategory('');
     setFlow('standard');
+    setAmount('');
+    setNextMonth(false);
   }
   function edit(r: MerchantKnowledgeRule) {
     setEditing(ruleKey(r));
@@ -120,6 +130,8 @@ export default function ClassificationReferenceManager({
     setCategory(r.category_id);
     setSubcategory(r.subcategory_id || '');
     setFlow(r.flow_type || 'standard');
+    setAmount(r.amount_cents ? String(r.amount_cents / 100) : '');
+    setNextMonth(r.income_allocation === 'next_month');
   }
   async function install() {
     await run(async () => {
@@ -139,35 +151,27 @@ export default function ClassificationReferenceManager({
       );
       return;
     }
+    const cents = amount.trim() ? parseEuroCents(amount.trim().replace(',', '.')) : null;
+    if (amount.trim() && !cents) {
+      setError('Saisissez un montant valide, ou laissez vide pour tous les montants.');
+      return;
+    }
     await run(async () => {
       const previous = editing ? rules.find((r) => ruleKey(r) === editing) : undefined;
-      const { error } = await supabase
-        .from('household_merchant_rules')
-        .upsert(
-          {
-            household_id: householdId,
-            created_by: userId,
-            merchant_key: key,
-            merchant_label: phrase.trim().slice(0, 120),
-            kind,
-            category_id: category,
-            subcategory_id: subcategory || null,
-            flow_type: flow,
-            sample_count: previous?.sample_count || 1,
-          },
-          { onConflict: 'household_id,merchant_key,kind' },
-        );
-      if (error) throw error;
-      // Renaming the expression or switching income/expense creates a new key: remove the rule being replaced.
-      if (previous && ruleKey(previous) !== `${kind}:${key}`) {
-        const { error: removeError } = await supabase
-          .from('household_merchant_rules')
-          .delete()
-          .eq('household_id', householdId)
-          .eq('kind', previous.kind)
-          .eq('merchant_key', previous.merchant_key);
-        if (removeError) throw removeError;
-      }
+      const next: MerchantKnowledgeRule = {
+        merchant_key: key,
+        merchant_label: phrase.trim(),
+        kind,
+        category_id: category,
+        subcategory_id: subcategory || null,
+        flow_type: flow,
+        sample_count: previous?.sample_count || 1,
+        amount_cents: cents,
+        income_allocation: kind === 'income' && flow === 'standard' && nextMonth ? 'next_month' : null,
+      };
+      await saveRules(householdId, userId, [next]);
+      // Changer l'expression, le sens ou le montant crée une autre règle : retirer celle qu'elle remplace.
+      if (previous && ruleKey(previous) !== ruleKey(next)) await deleteRules(householdId, [previous]);
       reset();
       return editing
         ? 'Règle modifiée.'
@@ -183,17 +187,10 @@ export default function ClassificationReferenceManager({
     )
       return;
     await run(async () => {
-      for (const k of ['income', 'expense'] as const) {
-        const merchantKeys = keys.filter((x) => x.startsWith(k + ':')).map((x) => x.slice(k.length + 1));
-        if (!merchantKeys.length) continue;
-        const { error } = await supabase
-          .from('household_merchant_rules')
-          .delete()
-          .eq('household_id', householdId)
-          .eq('kind', k)
-          .in('merchant_key', merchantKeys);
-        if (error) throw error;
-      }
+      await deleteRules(
+        householdId,
+        rules.filter((rule) => keys.includes(ruleKey(rule))),
+      );
       if (editing && keys.includes(editing)) reset();
       setSelected(new Set());
       return `${plural(keys.length, 'règle supprimée', 'règles supprimées')}.`;
@@ -222,29 +219,12 @@ export default function ClassificationReferenceManager({
     if (!plan || !pending) return;
     if (
       !window.confirm(
-        `Appliquer les règles à ${plural(pending, 'opération existante', 'opérations existantes')} ? Leur catégorie et leur nature seront remplacées par celles des règles ; la sous-catégorie est retirée lors d’un changement de catégorie.`,
+        `Appliquer les règles à ${plural(pending, 'opération existante', 'opérations existantes')} ? Leur catégorie et leur nature seront remplacées par celles des règles. Les montants et les dates ne changent pas.`,
       )
     )
       return;
     await run(async () => {
-      const call = (action: 'category' | 'flow', value: string) => async (batch: string[]) => {
-        const { data, error } = await supabase.rpc('bulk_manage_entries', {
-          p_household_id: householdId,
-          p_entry_ids: batch,
-          p_action: action,
-          p_value: value,
-        });
-        if (error) throw error;
-        return data ?? batch.length;
-      };
-      for (const [categoryId, ids] of plan.categoryChanges) {
-        const r = await runInBatches(ids, call('category', categoryId));
-        if (r.error) throw r.error;
-      }
-      for (const [flowType, ids] of plan.flowChanges) {
-        const r = await runInBatches(ids, call('flow', flowType));
-        if (r.error) throw r.error;
-      }
+      await applyRulePlan(householdId, plan);
       return `${plural(pending, 'opération mise à jour', 'opérations mises à jour')} selon les règles.`;
     });
   }
@@ -339,6 +319,21 @@ export default function ClassificationReferenceManager({
             ))}
           </select>
         </label>
+        <label>
+          Autour du montant (€)
+          <input
+            inputMode="decimal"
+            value={amount}
+            placeholder="Tous les montants"
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
+        {kind === 'income' && flow === 'standard' && (
+          <label>
+            <input type="checkbox" checked={nextMonth} onChange={(e) => setNextMonth(e.target.checked)} />{' '}
+            Versé en fin de mois : compter au mois suivant
+          </label>
+        )}
         <button className="primary" disabled={busy}>
           {editing ? 'Enregistrer la modification' : 'Ajouter la règle'}
         </button>
@@ -397,80 +392,93 @@ export default function ClassificationReferenceManager({
               Supprimer toutes les règles
             </button>
           </div>
-          <table className="module-table">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="sr-only">Sélection</span>
-                </th>
-                {(
-                  [
-                    ['label', 'Le libellé contient'],
-                    ['kind', 'Type'],
-                    ['category', 'Catégorie'],
-                    ['flow', 'Nature'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <th key={key} scope="col" aria-sort={ariaSort(sort, key)}>
-                    <SortButton label={label} column={key} sort={sort} onSort={setSort} />
+          <div className="module-table-scroll">
+            <table className="module-table">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="sr-only">Sélection</span>
                   </th>
-                ))}
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sortRows(shown, sort, (r, key) =>
-                key === 'label'
-                  ? displayText(r.merchant_label)
-                  : key === 'kind'
-                    ? r.kind === 'income'
-                      ? 'Revenu'
-                      : 'Dépense'
-                    : key === 'category'
-                      ? `${categoryName(r.category_id)} ${subcategoryName(r.subcategory_id) || ''}`
-                      : flowTypeLabels[r.flow_type || 'standard'],
-              ).map((r) => {
-                const k = ruleKey(r),
-                  sub = subcategoryName(r.subcategory_id);
-                return (
-                  <tr key={k}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={displayText(`Sélectionner ${r.merchant_label}`)}
-                        checked={selected.has(k)}
-                        disabled={busy}
-                        onChange={(e) =>
-                          setSelected((current) => {
-                            const next = new Set(current);
-                            e.target.checked ? next.add(k) : next.delete(k);
-                            return next;
-                          })
-                        }
-                      />
-                    </td>
-                    <td>{displayText(r.merchant_label)}</td>
-                    <td>{r.kind === 'income' ? 'Revenu' : 'Dépense'}</td>
-                    <td>
-                      {displayText(categoryName(r.category_id))}
-                      {sub ? ` / ${displayText(sub)}` : ''}
-                    </td>
-                    <td>{flowTypeLabels[r.flow_type || 'standard']}</td>
-                    <td>
-                      <button className="textbtn" disabled={busy} onClick={() => edit(r)}>
-                        Modifier
-                      </button>
-                      <button className="textbtn" disabled={busy} onClick={() => void remove([k])}>
-                        Supprimer
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                  {(
+                    [
+                      ['label', 'Le libellé contient'],
+                      ['kind', 'Type'],
+                      ['category', 'Catégorie'],
+                      ['flow', 'Nature'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <th key={key} scope="col" aria-sort={ariaSort(sort, key)}>
+                      <SortButton label={label} column={key} sort={sort} onSort={setSort} />
+                    </th>
+                  ))}
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortRows(shown, sort, (r, key) =>
+                  key === 'label'
+                    ? displayText(r.merchant_label)
+                    : key === 'kind'
+                      ? r.kind === 'income'
+                        ? 'Revenu'
+                        : 'Dépense'
+                      : key === 'category'
+                        ? `${categoryName(r.category_id)} ${subcategoryName(r.subcategory_id) || ''}`
+                        : flowTypeLabels[r.flow_type || 'standard'],
+                ).map((r) => {
+                  const k = ruleKey(r),
+                    sub = subcategoryName(r.subcategory_id);
+                  return (
+                    <tr key={k}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={displayText(`Sélectionner ${r.merchant_label}`)}
+                          checked={selected.has(k)}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setSelected((current) => {
+                              const next = new Set(current);
+                              e.target.checked ? next.add(k) : next.delete(k);
+                              return next;
+                            })
+                          }
+                        />
+                      </td>
+                      <td>
+                        {displayText(r.merchant_label)}
+                        {r.amount_cents ? ` ≈ ${money(r.amount_cents)}` : ''}
+                      </td>
+                      <td>{r.kind === 'income' ? 'Revenu' : 'Dépense'}</td>
+                      <td>
+                        {displayText(categoryName(r.category_id))}
+                        {sub ? ` / ${displayText(sub)}` : ''}
+                      </td>
+                      <td>
+                        {flowTypeLabels[r.flow_type || 'standard']}
+                        {r.income_allocation === 'next_month' && (
+                          <>
+                            {' · '}
+                            <span>Mois suivant</span>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <button className="textbtn" disabled={busy} onClick={() => edit(r)}>
+                          Modifier
+                        </button>
+                        <button className="textbtn" disabled={busy} onClick={() => void remove([k])}>
+                          Supprimer
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
       <button className="secondary" disabled={busy} onClick={() => void install()}>

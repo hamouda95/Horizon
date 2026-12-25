@@ -33,7 +33,7 @@ const accounts = {
 };
 const ctx = (account?: keyof typeof accounts): EntryContext => ({
   account: () => (account ? accounts[account] : undefined),
-  personName: (id) => (id === 'p1' ? 'Mohamed' : id === 'p2' ? 'Lynda' : ''),
+  personName: (id) => (id === 'p1' ? 'Tristan' : id === 'p2' ? 'Sonia' : ''),
 });
 
 it('déduit la personne du compte quand l’opération n’en a pas', () => {
@@ -45,10 +45,10 @@ it('déduit la personne du compte quand l’opération n’en a pas', () => {
 it('cherche dans le libellé, la banque, la personne et le montant, sans accents', () => {
   expect(matchesQuery(entry(), 'mazroom', ctx('fortuneo'))).toBe(true);
   expect(matchesQuery(entry(), 'fortunéo', ctx('fortuneo'))).toBe(true);
-  expect(matchesQuery(entry(), 'mohamed', ctx('fortuneo'))).toBe(true);
+  expect(matchesQuery(entry(), 'tristan', ctx('fortuneo'))).toBe(true);
   expect(matchesQuery(entry(), '25,70', ctx('fortuneo'))).toBe(true);
   expect(matchesQuery(entry(), '25,71', ctx('fortuneo'))).toBe(false);
-  expect(matchesQuery(entry(), 'lynda', ctx('fortuneo'))).toBe(false);
+  expect(matchesQuery(entry(), 'sonia', ctx('fortuneo'))).toBe(false);
 });
 
 it('combine période, personne, banque, compte, nature, catégorie et montant', () => {

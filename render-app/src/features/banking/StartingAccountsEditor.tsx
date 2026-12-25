@@ -3,6 +3,9 @@ import type { Dispatch, SetStateAction } from 'react';
 import { accountTypes, type AccountType } from './account-types';
 import { localToday } from '../../lib/dates';
 import { parseEuroCents } from '../../lib/money';
+
+// Comptes et soldes de départ à la création d'un foyer. Un solde de départ est un avoir, jamais un revenu.
+
 export type StartingAccountDraft = {
   id: string;
   name: string;

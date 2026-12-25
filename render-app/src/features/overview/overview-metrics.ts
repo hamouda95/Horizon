@@ -1,4 +1,7 @@
 import { bankKey, bankName } from '../banking/account-organization';
+
+// Avancement d'un plafond et total des avoirs par type de compte et par devise.
+
 export type BudgetTone = 'green' | 'orange' | 'light-green' | 'red' | 'unset';
 export function categoryBudgetProgress(spent: number, limit: number | null) {
   if (limit === null) return { percent: null, tone: 'unset' as BudgetTone, remaining: null };

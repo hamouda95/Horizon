@@ -1,24 +1,26 @@
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import CategoryDonut from '../../components/CategoryDonut';
 import InfoTip from '../../components/InfoTip';
-import { appCurrency } from '../../lib/currency';
-import { assetValuation } from '../banking/asset-valuation';
-import { displayText, plural } from '../../lib/text';
-import { financialPeriod } from '../../lib/finance-engine';
-import CategoryBudgetSummary, { type BudgetCategory } from './CategoryBudgetSummary';
-import type { CategoryBudget } from '../../hooks/useCategoryBudgets';
-import {
-  currentWealth,
-  banksByAccountType,
-  categoryBudgetProgress,
-  budgetPercentLabel,
-} from './overview-metrics';
-import type { Dispatch, SetStateAction } from 'react';
+import PeriodControl from '../../components/PeriodControl';
 import type { Entry } from '../../hooks/household-data';
+import type { CategoryBudget } from '../../hooks/useCategoryBudgets';
+import { balancesAt, periodEnd } from '../../lib/account-history';
+import { appCurrency } from '../../lib/currency';
+import { financialPeriod } from '../../lib/finance-engine';
 import { appLocale } from '../../lib/locale';
 import { budgetMonth } from '../../lib/period';
-import { summarizeFlows } from '../../lib/flow';
-import PeriodControl from '../../components/PeriodControl';
-import { balancesAt, periodEnd } from '../../lib/account-history';
-import CategoryDonut from '../../components/CategoryDonut';
+import { displayText, plural } from '../../lib/text';
+import { assetValuation } from '../banking/asset-valuation';
+import CategoryBudgetSummary, { type BudgetCategory } from './CategoryBudgetSummary';
+import {
+  banksByAccountType,
+  budgetPercentLabel,
+  categoryBudgetProgress,
+  currentWealth,
+} from './overview-metrics';
+
+// Page « Vue d'ensemble » : budget du mois, répartition et avoirs, pour le foyer ou pour un membre.
+
 export type OverviewAccount = {
   id: string;
   name: string;
@@ -30,6 +32,10 @@ export type OverviewAccount = {
   balance_as_of: string | null;
 };
 type Props = {
+  /** Choix « Foyer » ou membre, affiché à côté du mois. */
+  viewSwitch?: ReactNode;
+  /** Vue d'un membre : les plafonds du foyer ne s'y appliquent pas. */
+  personal?: boolean;
   lateLoans?: { borrower: string; outstanding: number }[];
   onLoans?: () => void;
   householdId?: string;
@@ -61,6 +67,8 @@ type Props = {
 const money = (cents: number, currency = appCurrency()) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency }).format(cents / 100);
 export default function CompactOverview({
+  viewSwitch,
+  personal = false,
   lateLoans = [],
   onLoans,
   householdId,
@@ -131,9 +139,12 @@ export default function CompactOverview({
       <div className="compact-heading">
         <div>
           <h1>Vue d’ensemble</h1>
-          <p>L’essentiel de votre foyer.</p>
+          <p>{personal ? 'Vos comptes et vos opérations.' : 'L’essentiel de votre foyer.'}</p>
         </div>
-        <PeriodControl month={month} setMonth={setMonth} />
+        <div className="compact-heading-actions">
+          {viewSwitch}
+          <PeriodControl month={month} setMonth={setMonth} />
+        </div>
       </div>
       {duplicateCount > 0 && (
         <div className="error" role="alert">
@@ -153,10 +164,12 @@ export default function CompactOverview({
         <>
           <section className="card compact-budget" aria-labelledby="compact-budget-title">
             <div className="compact-section-title">
-              <h2 id="compact-budget-title">Où en est le budget ?</h2>
-              <button className="textbtn" onClick={onBudget}>
-                {budgetCents === null && !budgetPending ? 'Définir le budget' : 'Modifier'}
-              </button>
+              <h2 id="compact-budget-title">{personal ? 'Où en est le mois ?' : 'Où en est le budget ?'}</h2>
+              {!personal && (
+                <button className="textbtn" onClick={onBudget}>
+                  {budgetCents === null && !budgetPending ? 'Définir le budget' : 'Modifier'}
+                </button>
+              )}
             </div>
             <div className="compact-kpis">
               <button onClick={onIncome}>
@@ -173,7 +186,9 @@ export default function CompactOverview({
                   {budgetPending
                     ? 'Chargement du budget…'
                     : budgetCents === null
-                      ? 'Plafond non défini'
+                      ? personal
+                        ? 'Fixes et quotidien'
+                        : 'Plafond non défini'
                       : `${budgetLabel} ${money(budgetCents)}`}
                 </small>
               </button>
@@ -190,7 +205,9 @@ export default function CompactOverview({
                 </strong>
                 <small>
                   {remaining === null
-                    ? 'Après remboursements, prêts, épargne et placements'
+                    ? personal
+                      ? 'Après épargne, prêts et échanges avec le foyer'
+                      : 'Après remboursements, prêts, épargne et placements'
                     : 'Plafond − sorties de consommation confirmées'}
                 </small>
               </div>
@@ -407,18 +424,20 @@ export default function CompactOverview({
               .
             </p>
           )}
-          <CategoryBudgetSummary
-            householdId={householdId}
-            onChanged={onBudgetChanged}
-            categories={categories}
-            entries={entries}
-            budgets={categoryBudgets}
-            month={month}
-            today={today}
-            error={categoryBudgetError}
-            loading={categoryBudgetsLoading}
-            onBudget={onBudget}
-          />
+          {!personal && (
+            <CategoryBudgetSummary
+              householdId={householdId}
+              onChanged={onBudgetChanged}
+              categories={categories}
+              entries={entries}
+              budgets={categoryBudgets}
+              month={month}
+              today={today}
+              error={categoryBudgetError}
+              loading={categoryBudgetsLoading}
+              onBudget={onBudget}
+            />
+          )}
         </>
       )}
     </section>

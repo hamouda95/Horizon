@@ -16,6 +16,9 @@ import { categoryBudgetProgress, budgetPercentLabel } from '../overview/overview
 import type { Entry } from '../../hooks/household-data';
 import type { CategoryBudget } from './recurring-budgets';
 import { appLocale } from '../../lib/locale';
+
+// Page « Budget » : plafonds et dépenses par catégorie pour le mois, avec accès aux réglages.
+
 const money = (n: number) =>
   new Intl.NumberFormat(appLocale(), { style: 'currency', currency: appCurrency() }).format(n / 100);
 export default function BudgetWorkspace({

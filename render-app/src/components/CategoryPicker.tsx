@@ -1,15 +1,16 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { displayText } from '../lib/text';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { translateDisplayed } from '../lib/dom-translation';
+import { displayText } from '../lib/text';
 import {
   pickerOptions,
   searchOptions,
-  optionText,
   type PickerCategory,
-  type PickerSubcategory,
   type PickerOption,
+  type PickerSubcategory,
 } from './category-search';
+
+// Choix d'une catégorie et de sa sous-catégorie, avec recherche tolérante (accents, synonymes).
 
 type Value = { categoryId: string | null; subcategoryId: string | null };
 const shown = (o: Pick<PickerOption, 'category' | 'sub'>) =>

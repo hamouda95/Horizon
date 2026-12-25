@@ -2,6 +2,9 @@ import type { Entry } from '../hooks/household-data';
 import { budgetMonth } from './period';
 import { summarizeFlows } from './flow';
 import { localToday } from './dates';
+
+// Calcul de référence d'un mois : toutes les pages qui affichent un total de mois doivent passer par ici.
+
 export function financialPeriod(entries: Entry[], month: string, today = localToday()) {
   const rows = entries.filter((e) => e.date <= today && budgetMonth(e) === month),
     flows = summarizeFlows(rows),

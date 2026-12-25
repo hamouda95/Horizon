@@ -30,7 +30,7 @@ it('affiche une recherche, le nombre de filtres actifs et une pastille retirable
           type: 'select',
           options: [
             { value: '', label: 'Tout le foyer' },
-            { value: 'p1', label: 'Lynda' },
+            { value: 'p1', label: 'Sonia' },
           ],
         },
         { key: 'flow', label: 'Nature', type: 'select', options: [{ value: '', label: 'Toutes' }] },
@@ -40,7 +40,7 @@ it('affiche une recherche, le nombre de filtres actifs et une pastille retirable
   expect(html).toContain('placeholder="Rechercher"');
   expect(html).toContain('<b>2</b>');
   expect(html).toContain('Tout l’historique');
-  expect(html).toContain('Lynda');
+  expect(html).toContain('Sonia');
   expect(html).not.toContain('Toutes');
   expect(html).toContain('>12<');
 });

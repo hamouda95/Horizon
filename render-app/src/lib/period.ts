@@ -1,4 +1,7 @@
 import type { FlowType } from './flow';
+
+// Mois du budget. Un salaire versé en fin de mois peut compter dans le mois suivant, celui qu'il finance.
+
 export type BudgetEntry = {
   date: string;
   kind: 'income' | 'expense';

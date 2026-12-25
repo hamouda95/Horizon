@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { ArrowRight, Link2 } from 'lucide-react';
 import { supabase } from '../../lib/client';
 
+// Rejoindre un foyer avec un lien d'invitation.
+
 export default function HouseholdJoinDialog({
   onJoined,
 }: {

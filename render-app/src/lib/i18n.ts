@@ -1,5 +1,8 @@
 import { uiMessages } from './ui-messages';
 import { currencySymbol } from './currency';
+
+// Langue de l'interface et traduction d'un texte par le dictionnaire ui-messages.ts.
+
 export type UiLanguage = 'fr' | 'en' | 'ar';
 let language: UiLanguage = 'fr';
 export function setUiLanguage(value: string) {

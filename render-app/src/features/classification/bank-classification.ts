@@ -2,12 +2,16 @@ import { referenceMatch, resolveReferenceCategory } from './classification-refer
 import { matchMerchantRule, normalizeMerchant } from './merchant-knowledge';
 import type { MerchantKnowledgeRule } from './merchant-knowledge';
 import type { FlowType } from '../../lib/flow';
+
+// Catégorie et nature d'après le libellé seul : règle du foyer, dictionnaire, puis mots-clés simples.
+
 export function confirmedCounterpartyFlow(
   label: string,
   kind: 'income' | 'expense',
   rules: MerchantKnowledgeRule[],
+  amountCents?: number,
 ): FlowType | null {
-  return matchMerchantRule(label, kind, rules)?.flow_type || null;
+  return matchMerchantRule(label, kind, rules, amountCents)?.flow_type || null;
 }
 export function keywordCategory(
   label: string,

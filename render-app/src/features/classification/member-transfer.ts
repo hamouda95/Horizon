@@ -1,5 +1,7 @@
 import type { HouseholdPerson } from '../../hooks/household-data';
 
+// Reconnaît un virement qui nomme un adulte du foyer.
+
 const normalize = (value: string) =>
   value
     .normalize('NFD')

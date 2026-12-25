@@ -5,6 +5,9 @@ import {
   parseDelimitedStatement,
   reconcileStatementBalances,
 } from './bank-import';
+
+// Lecture des relevés PDF : reconstitue les colonnes à partir de la position des textes dans la page.
+
 export type PdfTextItem = { str: string; x: number; y: number };
 const fold = (s: string) =>
   s

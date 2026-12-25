@@ -19,6 +19,9 @@ import BalanceVerification from './BalanceVerification';
 import type { Tables } from '../../lib/database.types';
 import type { HouseholdPerson } from '../../hooks/household-data';
 import { supabase } from '../../lib/client';
+
+// Liste des comptes et avoirs : soldes, titulaires, ajout, modification et fusion.
+
 type Account = Pick<
   Tables<'bank_accounts'>,
   | 'id'

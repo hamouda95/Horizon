@@ -4,6 +4,8 @@ import { createHouseholdClassifier } from './local-classifier';
 import { matchMerchantRule, type MerchantKnowledgeRule } from './merchant-knowledge';
 import type { AiSuggestion } from './ai-suggestions';
 
+// Assemble les suggestions : règles du foyer, puis dictionnaire, puis ressemblance.
+
 type Category = { id: string; name: string; kind: string; active: boolean };
 type Subcategory = { id: string; name: string; category_id: string; active: boolean };
 type Operation = {
@@ -13,6 +15,7 @@ type Operation = {
   categoryId: string;
   subcategoryId?: string | null;
   flowType: string;
+  amount?: number;
 };
 export type LocalSuggestion = AiSuggestion & { source: 'rule' | 'dictionary' | 'learned' };
 export const isTransferLabel = (label: string) =>
@@ -57,7 +60,7 @@ export function suggestLocally(
     suggested || (op.flowType === 'review' ? 'standard' : (op.flowType as FlowType));
   const out: LocalSuggestion[] = [];
   for (const op of candidates) {
-    const rule = matchMerchantRule(op.label, op.kind, rules);
+    const rule = matchMerchantRule(op.label, op.kind, rules, op.amount);
     if (rule && usable(rule.category_id, op.kind)) {
       out.push({
         entryId: op.id,

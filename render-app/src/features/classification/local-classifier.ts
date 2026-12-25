@@ -1,6 +1,8 @@
 import { cardMerchantKey, matchMerchantRule } from './merchant-knowledge';
 import type { MerchantKnowledgeRule } from './merchant-knowledge';
 
+// Propose une catégorie par ressemblance avec les opérations déjà classées par le foyer. Calculé sur l'appareil.
+
 export type ClassificationKind = 'income' | 'expense';
 
 export type ClassificationExample = {
@@ -27,6 +29,7 @@ export type LocalClassification = {
 export type HouseholdClassifier = ((
   label: string,
   kind: ClassificationKind,
+  amountCents?: number,
 ) => LocalClassification | null) & {
   isAmbiguous?: (label: string, kind: ClassificationKind) => boolean;
 };
@@ -150,10 +153,9 @@ export function createHouseholdClassifier(
     [...merchantCategories.entries()].filter(([, categoryIds]) => categoryIds.size > 1).map(([key]) => key),
   );
 
-  const classifier: HouseholdClassifier = (label, kind) => {
-    const merchantKey = cardMerchantKey(label);
-    if (merchantKey && ambiguousMerchants.has(`${kind}:${merchantKey.replace(/\s+/g, '')}`)) return null;
-    const knownMerchant = matchMerchantRule(label, kind, merchantRules);
+  const classifier: HouseholdClassifier = (label, kind, amountCents) => {
+    // A household rule settles a merchant that was classified in several ways before it.
+    const knownMerchant = matchMerchantRule(label, kind, merchantRules, amountCents);
     if (
       knownMerchant &&
       activeIds.has(knownMerchant.category_id) &&
@@ -165,6 +167,8 @@ export function createHouseholdClassifier(
         confidence: 'high',
       };
     }
+    const merchantKey = cardMerchantKey(label);
+    if (merchantKey && ambiguousMerchants.has(`${kind}:${merchantKey.replace(/\s+/g, '')}`)) return null;
     const query = tokens(label);
     const training = corpus[kind];
     if (!query.length || !training.length) return null;
