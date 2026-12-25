@@ -40,6 +40,7 @@ import { translateScreen } from '../lib/dom-translation';
 import { loanPosition } from '../lib/finance-engine';
 import { setUiLanguage, translateUi } from '../lib/i18n';
 import { personalEntries } from '../lib/person-view';
+import { revealErrors } from '../lib/reveal-errors';
 import { displayText, plural } from '../lib/text';
 import BudgetNotifications from './BudgetNotifications';
 import HouseholdGate from './HouseholdGate';
@@ -242,6 +243,13 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     };
   }, []);
   useEffect(() => setNotice(''), [tab]);
+  useEffect(() => revealErrors(), []);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [menu]);
   useEffect(() => {
     const hash = hashForPage(tab);
     if (window.location.hash !== hash) {
@@ -274,7 +282,16 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     [accountSnapshotHousehold, setAccountSnapshotHousehold] = useState('');
   const [accountSnapshots, setAccountSnapshots] = useState<DashboardAccount[]>([]),
     [accountSnapshotError, setAccountSnapshotError] = useState('');
-  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false),
+    [statementOpen, setStatementOpen] = useState(false);
+  useEffect(() => setStatementOpen(false), [home?.id]);
+  // Fermer l'onglet perdrait les corrections d'un relevé en cours : le navigateur demande confirmation.
+  useEffect(() => {
+    if (!statementOpen) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [statementOpen]);
   const [savingsRate, setSavingsRate] = useState('');
   const [notice, setNotice] = useState(''),
     [saving, setSaving] = useState(false);
@@ -685,6 +702,28 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 </button>
               </div>
             )}
+            {/* Un relevé en cours de vérification reste en place, caché, pendant que l'on consulte une autre page. */}
+            {home && (tab === 'Banque' || statementOpen) && (
+              <div key={home.id} hidden={tab !== 'Banque'}>
+                <HouseholdBankingPage
+                  multiCurrency={multiCurrency}
+                  onEditEntry={entryForm.edit}
+                  onLearn={corrections.remember}
+                  onDraft={setStatementOpen}
+                  householdId={home.id}
+                  userId={userId}
+                  categories={home.categories}
+                  subcategories={subcategories}
+                  people={home.people}
+                  entries={entries}
+                  refreshVersion={refreshVersion}
+                  onImported={() => {
+                    reconcileAfterImport.current = new Set(entries.map((entry) => entry.id));
+                    return load(home.id);
+                  }}
+                />
+              </div>
+            )}
             {!home ? (
               <HouseholdGate
                 loading={loading}
@@ -702,24 +741,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
                 onAdd={entryForm.openLoan}
                 onEdit={entryForm.edit}
               />
-            ) : tab === 'Banque' ? (
-              <HouseholdBankingPage
-                multiCurrency={multiCurrency}
-                onEditEntry={entryForm.edit}
-                onLearn={corrections.remember}
-                householdId={home.id}
-                userId={userId}
-                categories={home.categories}
-                subcategories={subcategories}
-                people={home.people}
-                entries={entries}
-                refreshVersion={refreshVersion}
-                onImported={() => {
-                  reconcileAfterImport.current = new Set(entries.map((entry) => entry.id));
-                  return load(home.id);
-                }}
-              />
-            ) : tab === 'Échéances' ? (
+            ) : tab === 'Banque' ? null : tab === 'Échéances' ? (
               <HouseholdObligationsPage
                 entries={entries}
                 householdId={home.id}

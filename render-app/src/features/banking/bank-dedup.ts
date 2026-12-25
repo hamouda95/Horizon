@@ -167,8 +167,8 @@ const baseOf = (fingerprint: string) => canonicalFingerprint(fingerprint).replac
 
 /**
  * Donne à chaque ligne du relevé l'identité de l'opération déjà enregistrée qu'elle répète, une seule fois chacune :
- * 1. même identifiant de la banque ; 2. même libellé (et même détail quand le libellé ne nomme personne) ;
- * 3. même jour, même montant et mêmes noms, venus d'un autre format de fichier.
+ * 1. même libellé et même détail ; 2. même identifiant de la banque ; 3. même libellé, le détail manquant d'un côté ;
+ * 4. même jour, même montant et mêmes noms, venus d'un autre format de fichier.
  * Une ligne vraiment nouvelle reçoit un numéro libre : un second paiement identique le même jour n'est jamais perdu.
  */
 export function alignWithKnown(
@@ -207,20 +207,25 @@ export function alignWithKnown(
     matched.set(row, k);
   };
   const usable = rows.filter((row) => !row.error);
-  for (const row of usable) {
-    // Some banks restart their references in every file: the amount and a close date must agree too.
-    take(
-      row,
-      (byReference.get(row.externalId || '') || []).find(
-        (k) =>
-          !used.has(k.id) &&
-          k.amount_cents === row.amountCents &&
-          Math.abs(Date.parse(k.transaction_date) - Date.parse(row.transactionDate)) <= 10 * 86400000,
-      ),
-    );
-  }
   const readable = (label: string, detail: string) => decode(readableBankLabel(label, detail));
-  for (const exact of [true, false])
+  const byReferenceToo = () => {
+    for (const row of usable) {
+      if (matched.has(row)) continue;
+      // Some banks restart their references in every file: the amount and a close date must agree too.
+      take(
+        row,
+        (byReference.get(row.externalId || '') || []).find(
+          (k) =>
+            !used.has(k.id) &&
+            k.amount_cents === row.amountCents &&
+            Math.abs(Date.parse(k.transaction_date) - Date.parse(row.transactionDate)) <= 10 * 86400000,
+        ),
+      );
+    }
+  };
+  // The very same line first: a reference that restarts would otherwise claim the operation of another line.
+  for (const exact of [true, false]) {
+    if (!exact) byReferenceToo();
     for (const row of usable) {
       if (matched.has(row)) continue;
       const detail = row.suggestedLabel || '',
@@ -235,6 +240,7 @@ export function alignWithKnown(
         }),
       );
     }
+  }
   const dayKey = (row: StatementTransaction) => `${row.transactionDate}|${row.amountCents}|${row.currency}`;
   for (const nameless of [false, true])
     for (const row of usable) {
@@ -277,6 +283,9 @@ export function alignWithKnown(
         label: k.label,
         fingerprint: `${baseOf(k.fingerprint)}|occurrence:${k.occurrence_index || Number(k.fingerprint.match(/\|occurrence:(\d+)$/)?.[1] || 1)}`,
       };
+    // The database would take a known reference for a repeat: this line is new, whatever its reference says.
+    if (row.externalId && byReference.has(row.externalId))
+      row = { ...row, externalId: null, reference: row.reference || row.externalId };
     const base = baseOf(row.fingerprint);
     if (!numbers.has(base)) return row;
     const next = numbers.get(base)! + 1;

@@ -16,14 +16,15 @@ export async function runInBatches<T>(
   run: (batch: T[]) => Promise<number>,
   onProgress?: (progress: BatchProgress) => void,
   size = BULK_BATCH_SIZE,
-): Promise<{ processed: number; error?: Error }> {
+): Promise<{ processed: number; error?: unknown }> {
   let processed = 0,
     done = 0;
   for (const batch of chunk(items, size)) {
     try {
       processed += await run(batch);
     } catch (e) {
-      return { processed, error: e instanceof Error ? e : Error(String(e)) };
+      // Tel quel : errorMessage() lit le code du serveur pour l'expliquer.
+      return { processed, error: e };
     }
     done += batch.length;
     onProgress?.({ done, total: items.length });

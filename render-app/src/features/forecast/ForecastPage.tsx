@@ -19,6 +19,7 @@ import {
   detections,
   fixedItems,
   forecastMonths,
+  settledIds,
   usualSpending,
   type FixedItem,
   type ForecastItem,
@@ -119,7 +120,7 @@ export default function ForecastPage({
   }, [householdId, refreshVersion]);
   const ownerOf = useMemo(() => (e: Entry) => moneyOwner(e, accountOf(e)), [accountOf]);
   const detected = useMemo(
-    () => detections(entries, (e) => accountOf(e)?.id, ownerOf, people, today),
+    () => detections(entries, (e) => accountOf(e)?.id, ownerOf, people, today, true),
     [entries, accountOf, ownerOf, people, today],
   );
   const own = useMemo(
@@ -133,8 +134,14 @@ export default function ForecastPage({
   const months = useMemo(
     () =>
       // The annual budget is the household's: a personal view relies on the person's own spending.
-      forecastMonths(fixed, person ? [] : lines, usualSpending(own, current, fixed), first, count),
-    [fixed, lines, own, person, current, first, count],
+      forecastMonths(
+        fixed,
+        person ? [] : lines,
+        usualSpending(own, current, fixed, settledIds(detected, person)),
+        first,
+        count,
+      ),
+    [fixed, lines, own, detected, person, current, first, count],
   );
   // A statement left behind hides recent income and spending: say which accounts are late.
   const late = lastStatements(entries, accountOf)
@@ -142,6 +149,16 @@ export default function ForecastPage({
       (s) => (!person || s.personId === person) && s.date < shiftMonth(current, -1) + '-' + today.slice(8),
     )
     .map((s) => `${displayText(s.name)} (${new Date(s.date + 'T12:00:00').toLocaleDateString(appLocale())})`);
+  // Said out loud: a rent that stops leaves the forecast, and its replacement may not be known yet.
+  const stopped = detected.filter(
+    (d) =>
+      d.ended &&
+      d.kind === 'expense' &&
+      d.cadence === 'monthly' &&
+      d.months >= 3 &&
+      d.lastDate >= shiftMonth(current, -3) &&
+      (person ? d.personId === person : !d.betweenMembers),
+  );
   const categoryName = (id: string | null) => displayText(categories.find((c) => c.id === id)?.name || '');
   const average = (key: 'income' | 'fixed' | 'result') =>
     months.length ? months.reduce((n, m) => n + m[key], 0) / months.length : 0;
@@ -370,6 +387,17 @@ export default function ForecastPage({
                 <b>Relevés à mettre à jour</b>
                 <small>
                   <span>Les prévisions s’appuient sur des relevés anciens :</span> {late.join(', ')}
+                </small>
+              </div>
+            </div>
+          )}
+          {stopped.length > 0 && (
+            <div className="review-hint" role="note">
+              <div>
+                <b>Dépenses arrêtées récemment</b>
+                <small>
+                  <span>Elles ne comptent plus dans les prévisions :</span>{' '}
+                  {stopped.map((d) => `${displayText(d.label)} (${exact(d.amount)})`).join(', ')}
                 </small>
               </div>
             </div>

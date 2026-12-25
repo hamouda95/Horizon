@@ -77,6 +77,16 @@ function splitAccounts<T extends HistoryEntry>(rows: T[], accountOf: (row: T) =>
   const shared = [...months.values()].filter((accounts) => accounts.size > 1).length;
   return shared >= 2 ? [...parts.values()] : [rows];
 }
+/** A payment that stops for more than two months and comes back (wages after a leave) starts a new history. */
+function splitPauses<T extends HistoryEntry>(rows: T[]): T[][] {
+  const parts: T[][] = [];
+  for (const row of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
+    const part = parts[parts.length - 1];
+    if (part && daysBetween(part[part.length - 1].date, row.date) <= 80) part.push(row);
+    else parts.push([row]);
+  }
+  return parts;
+}
 /** Same payee before and after a raise: a rhythm of three months or more stops where a new amount, already seen twice,
  *  takes over. Isolated purchases are never chained. */
 function joinRaises<T extends HistoryEntry>(groups: T[][]): T[][] {
@@ -233,7 +243,7 @@ export function detectRecurring<T extends HistoryEntry>(
     for (const part of splitAccounts(all, (e) => accountId(e) || '')) {
       const before = found.length;
       // A salary and the small refunds of the same employer are two things: never one item across a gap of half.
-      for (const level of amountGroups(part, 0.5, true)) {
+      for (const level of amountGroups(part, 0.5, true).flatMap(splitPauses)) {
         const steady =
             Math.max(...level.map((r) => r.amount)) <= Math.min(...level.map((r) => r.amount)) * 1.12,
           whole = { spread: 2.2, dayGap: steady ? 7 : 5, dayShare: steady ? 0.7 : 0.8 };
@@ -258,13 +268,20 @@ export function detectRecurring<T extends HistoryEntry>(
       if (once) found.push({ ...once, account: accountId(part[0]) || '' });
     }
   }
-  // The same key on two accounts would make two items impossible to tell apart once saved.
-  const uses = new Map<string, number>();
+  // Two items with one key could not be told apart once saved: the account, then a number, separates them.
+  const uses = new Map<string, number>(),
+    given = new Set<string>();
   for (const f of found) uses.set(f.key, (uses.get(f.key) || 0) + 1);
   return found
+    .sort((a, b) => Number(a.ended || false) - Number(b.ended || false) || b.amount - a.amount)
     .map(({ account, ...f }) => {
       const cut = f.key.lastIndexOf('|');
-      return uses.get(f.key)! > 1 ? { ...f, key: `${f.key.slice(0, cut)}#${account}${f.key.slice(cut)}` } : f;
+      let key = f.key;
+      if (uses.get(f.key)! > 1)
+        for (let n = 1; key === f.key || given.has(key); n++)
+          key = `${f.key.slice(0, cut)}#${account}${n > 1 ? '~' + n : ''}${f.key.slice(cut)}`;
+      given.add(key);
+      return { ...f, key };
     })
     .sort((a, b) => b.amount - a.amount);
 }

@@ -56,7 +56,28 @@ export function matchSaved<T extends Recurring & { personId?: string | null }>(
           same: !i.person_id || !d.personId || i.person_id === d.personId,
           gap: Math.abs(i.amount_cents - d.amount),
         }))
-        .filter((p) => p.same && (p.exact || p.gap <= d.amount * 0.25)),
+        .filter((p) => p.same && (p.exact || p.gap <= d.amount * 0.25))
+        .concat(
+          // Typed by hand before the bank showed it (« Loyer 900 » for a move): the detection takes over, not a second rent.
+          items
+            .filter(
+              (i) =>
+                !i.match_key &&
+                i.status === 'active' &&
+                i.kind === d.kind &&
+                i.category_id !== null &&
+                i.category_id === d.categoryId &&
+                (!i.person_id || !d.personId || i.person_id === d.personId) &&
+                Math.abs(i.amount_cents - d.amount) <= d.amount * 0.1,
+            )
+            .map((i) => ({
+              d,
+              i,
+              exact: false,
+              same: true,
+              gap: d.amount + Math.abs(i.amount_cents - d.amount),
+            })),
+        ),
     ),
     result = new Map<T, ForecastItem>(),
     used = new Set<string>();
@@ -70,7 +91,8 @@ export function matchSaved<T extends Recurring & { personId?: string | null }>(
 }
 /** `person` keeps the items of one member; in the household, money moving between members is left out.
  *  Saved items first; sure detections count until corrected; possible ones only wait in `pending`. */
-export function fixedItems(items: ForecastItem[], detected: Detection[], firstMonth: string, person = '') {
+export function fixedItems(items: ForecastItem[], found: Detection[], firstMonth: string, person = '') {
+  const detected = found.filter((d) => !d.ended);
   const visible = (i: { person_id: string | null; between_members: boolean }) =>
     person ? i.person_id === person : !i.between_members;
   const handled = matchSaved(detected, items),
@@ -165,13 +187,15 @@ type SpendEntry = Pick<
   'id' | 'kind' | 'amount' | 'date' | 'flowType' | 'frequency' | 'incomeAllocation' | 'categoryId'
 >;
 /** Median everyday spending of the last three complete months, without the operations the fixed items already stand for.
+ *  `over` lists the payments that will not come back: an ended rent, or one that now leaves another member's account.
  *  An item typed by hand has no history of its own: the closest payment of its category and amount is taken for it. */
 export function usualSpending(
   entries: SpendEntry[],
   currentMonth: string,
   fixed: FixedItem[] = [],
+  over: Iterable<string> = [],
 ): number | null {
-  const known = new Set(fixed.flatMap((i) => i.ids || [])),
+  const known = new Set([...fixed.flatMap((i) => i.ids || []), ...over]),
     typed = fixed.filter((i) => i.kind === 'expense' && !i.ids && !i.betweenMembers && i.categoryId);
   const totals = [1, 2, 3]
     .map((n) => {
@@ -244,3 +268,10 @@ export function forecastMonths(
     return { month, income, fixed: fixedCents, variable, basis, result, cumulative, items };
   });
 }
+
+/** Payments of regular items that no longer weigh on this view: ended, or taken over by another member. */
+export const settledIds = (detected: Detection[], person = '') =>
+  detected
+    .filter((d) => d.kind === 'expense' && !d.betweenMembers)
+    .filter((d) => d.ended || (person && d.personId !== person))
+    .flatMap((d) => d.ids);

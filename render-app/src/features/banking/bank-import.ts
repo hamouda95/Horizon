@@ -522,6 +522,25 @@ export function parseTabularTransactions(
     ];
   });
 }
+/** Closing balance of each day when every line carries its running balance, whichever way the file is sorted; empty when
+ *  the balances do not follow the amounts. */
+function chainedClosings(transactions: StatementTransaction[]): Map<string, number> {
+  const rows = transactions.filter(
+    (row) => !row.error && row.balanceCents !== undefined && row.transactionDate,
+  );
+  if (rows.length < 2 || rows.length < transactions.filter((row) => !row.error).length) return new Map();
+  const follows = (older: StatementTransaction, newer: StatementTransaction) =>
+    older.balanceCents! + newer.amountCents === newer.balanceCents;
+  let oldestFirst = 0,
+    newestFirst = 0;
+  for (let i = 1; i < rows.length; i++) {
+    if (follows(rows[i - 1], rows[i])) oldestFirst++;
+    if (follows(rows[i], rows[i - 1])) newestFirst++;
+  }
+  if (Math.max(oldestFirst, newestFirst) < rows.length - 1) return new Map();
+  const ordered = oldestFirst >= newestFirst ? rows : [...rows].reverse();
+  return new Map(ordered.map((row) => [row.transactionDate, row.balanceCents!]));
+}
 export function reconcileStatementBalances(
   transactions: StatementTransaction[],
 ): BalanceReconciliation | null {
@@ -538,6 +557,8 @@ export function reconcileStatementBalances(
     }
   }
   if (!snapshots.size) return null;
+  // Several balances a day are normal when the bank prints one per line: the chain of lines gives the closing one.
+  for (const [date, cents] of chainedClosings(transactions)) snapshots.set(date, new Set([cents]));
   const dates = [...snapshots.keys()].sort(),
     selected = new Map<string, number>(),
     mismatches: BalanceReconciliation['mismatches'] = [],

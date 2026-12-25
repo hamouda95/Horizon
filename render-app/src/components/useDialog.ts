@@ -11,6 +11,7 @@ const isSearch = (target: EventTarget) =>
 export function useDialog(onClose: () => void, { locked = false } = {}) {
   const ref = useRef<HTMLDialogElement>(null),
     dirty = useRef(false),
+    submitted = useRef(false),
     mounted = useRef(false);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -27,7 +28,11 @@ export function useDialog(onClose: () => void, { locked = false } = {}) {
     };
   }, []);
   function leave() {
-    if (dirty.current && !confirmText('Fermer sans enregistrer ? Votre saisie sera perdue.')) return;
+    // Un enregistrement réussi ne laisse rien à perdre ; un message d'erreur ou un champ refusé, si.
+    const failed = ref.current?.querySelector('.error, [role="alert"], [aria-invalid="true"], input:invalid'),
+      saved = submitted.current && !failed;
+    if (dirty.current && !saved && !confirmText('Fermer sans enregistrer ? Votre saisie sera perdue.'))
+      return;
     onClose();
   }
   return {
@@ -56,14 +61,15 @@ export function useDialog(onClose: () => void, { locked = false } = {}) {
         if (e.target === e.currentTarget && !locked) leave();
       },
       onInput: (e: SyntheticEvent<HTMLDialogElement>) => {
-        if (!isSearch(e.target)) dirty.current = true;
+        if (isSearch(e.target)) return;
+        dirty.current = true;
+        submitted.current = false;
       },
-      // Enregistrer dans un tiroir qui reste ouvert : il n'y a plus rien à perdre.
       onSubmit: () => {
-        dirty.current = false;
+        submitted.current = true;
       },
       onClick: (e: MouseEvent<HTMLDialogElement>) => {
-        if (e.target instanceof Element && e.target.closest('button.primary')) dirty.current = false;
+        if (e.target instanceof Element && e.target.closest('button.primary')) submitted.current = true;
       },
     },
   };

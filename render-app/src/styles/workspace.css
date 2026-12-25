@@ -3644,3 +3644,11 @@ html[lang='ar'] :is(strong, td, .amount, .simple-main strong) {
   direction: ltr;
   unicode-bidi: isolate;
 }
+
+@media (max-width: 650px) {
+  /* Une liste coupée dans la page passerait pour complète. */
+  .report-breakdown .report-category-list {
+    max-height: none;
+    overflow: visible;
+  }
+}

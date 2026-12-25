@@ -1,3 +1,4 @@
+import { revealForm } from '../../lib/reveal-errors';
 import { confirmText } from '../../lib/confirm';
 import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
@@ -6,7 +7,7 @@ import { displayText } from '../../lib/text';
 import { monthlyContribution } from './goal-plan';
 import { localToday } from '../../lib/dates';
 import { appLocale } from '../../lib/locale';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Pencil, Trash2, X } from 'lucide-react';
 import type { Tables } from '../../lib/database.types';
 import { collectPages } from '../../lib/pagination';
@@ -89,12 +90,14 @@ export default function HouseholdGoalsPage({
     setTarget('');
     setTargetDate('');
   }
+  const form = useRef<HTMLFormElement>(null);
   function edit(goal: Goal) {
     setEditingId(goal.id);
     setTitle(goal.title);
     setTarget(String(goal.target_cents / 100));
     setTargetDate(goal.target_date || '');
     setError('');
+    revealForm(form.current);
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -271,7 +274,7 @@ export default function HouseholdGoalsPage({
             </button>
           )}
         </div>
-        <form className="product-form" onSubmit={save}>
+        <form ref={form} className="product-form" onSubmit={save}>
           <label>
             Nom du projet
             <input

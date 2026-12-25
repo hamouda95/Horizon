@@ -1,3 +1,4 @@
+import { revealForm } from '../../lib/reveal-errors';
 import { confirmText } from '../../lib/confirm';
 import { shortDate } from '../../lib/dates';
 import { errorMessage } from '../../lib/errors';
@@ -196,6 +197,7 @@ export default function HouseholdObligationsPage({
     setCategoryId('');
     setNote('');
   }
+  const form = useRef<HTMLFormElement>(null);
   function beginEdit(row: Obligation) {
     setEditingId(row.id);
     setTitle(row.title);
@@ -206,6 +208,7 @@ export default function HouseholdObligationsPage({
     setCategoryId(row.category_id || '');
     setNote(row.note || '');
     setError('');
+    revealForm(form.current);
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -477,7 +480,7 @@ export default function HouseholdObligationsPage({
             </button>
           )}
         </div>
-        <form className="product-form" onSubmit={save}>
+        <form ref={form} className="product-form" onSubmit={save}>
           <label>
             Nom de la facture
             <input

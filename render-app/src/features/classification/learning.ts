@@ -88,8 +88,7 @@ export function rulesFromCorrections(
   history: Classified[],
   forcedScope?: RuleScope,
 ): MerchantKnowledgeRule[] {
-  const correctedIds = new Set(corrected.map((e) => e.id)),
-    groups = new Map<string, Classified[]>();
+  const groups = new Map<string, Classified[]>();
   for (const e of corrected) {
     // « À vérifier » n'est pas une décision, et un prêt dépend d'un emprunteur précis.
     if (e.flowType === 'review' || e.flowType === 'loan') continue;
@@ -103,9 +102,10 @@ export function rulesFromCorrections(
       recent = [...group].sort((a, b) => b.date.localeCompare(a.date));
     const settled = history.filter(
       (h) =>
-        !correctedIds.has(h.id) &&
+        !group.some((e) => e.id === h.id) &&
         h.kind === kind &&
-        h.flowType !== 'review' &&
+        // Un salaire encore « à vérifier » suffit à limiter la règle d'un petit remboursement du même employeur.
+        (h.flowType !== 'review' || (kind === 'income' && recent[0].flowType !== 'standard')) &&
         transactionMerchantKey(h.label) === key &&
         (kind === 'income' || h.flowType !== recent[0].flowType || confirmed(h, rules)),
     );
@@ -121,8 +121,7 @@ export function rulesFromCorrections(
               r.kind === kind &&
               r.merchant_key === key &&
               !r.amount_cents &&
-              r.flow_type &&
-              r.flow_type !== recent[0].flowType,
+              (r.flow_type || 'standard') !== recent[0].flowType,
           ));
     if (forcedScope ? forcedScope === 'payee' && unanimous : unanimous && !contradicted) {
       learned.push(ruleFor(recent[0], key, null));

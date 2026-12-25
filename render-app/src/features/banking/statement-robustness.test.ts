@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { alignWithKnown, type KnownTransaction } from './bank-dedup';
-import { excelNumber, inferStatementFlowType, parseDelimitedStatement } from './bank-import';
+import {
+  excelNumber,
+  inferStatementFlowType,
+  parseDelimitedStatement,
+  reconcileStatementBalances,
+} from './bank-import';
 import { detectSource } from './statement-source';
 import { referenceMatch } from '../classification/classification-reference';
 
@@ -187,4 +192,39 @@ it('accepte un relevé « caisse_epargne » pour un compte courant et garde les 
     [-1250, false],
     [-2250, true],
   ]);
+});
+it('trouve le solde de fin de journée quand chaque ligne porte le sien', () => {
+  const lines = [
+    '01/12/2026;A;-10,00;90,00',
+    '01/12/2026;B;-20,00;70,00',
+    '02/12/2026;C;50,00;120,00',
+    '02/12/2026;D;-5,00;115,00',
+  ];
+  for (const order of [lines, [...lines].reverse()]) {
+    const { transactions } = parseDelimitedStatement(
+      `Date;Libellé;Montant;Solde\n${order.join('\n')}`,
+      'r.csv',
+    );
+    expect(reconcileStatementBalances(transactions)).toMatchObject({
+      latestBalance: { date: '2026-12-02', balanceCents: 11500 },
+      mismatches: [],
+      unresolvedDates: [],
+    });
+  }
+});
+it('ne double ni ne perd un trajet quand les références recommencent à chaque fichier', () => {
+  const file = (rows: [string, string, string, string][]) =>
+    ofx(rows.map(([date, amount, name, id]) => op(amount, name, '', id).replace('20261205', date)));
+  const first = file([
+      ['20261201', '-4', 'CB BOULANGERIE', '1'],
+      ['20261203', '-1.90', 'CB BUS', '2'],
+    ]),
+    second = file([
+      ['20261203', '-1.90', 'CB BUS', '1'],
+      ['20261207', '-1.90', 'CB BUS', '2'],
+    ]),
+    rows = alignWithKnown(second.transactions, store(first), 'ofx'),
+    known = new Set(store(first).map((k) => k.fingerprint));
+  expect(rows.map((r) => known.has(r.fingerprint))).toEqual([true, false]);
+  expect(rows[1].externalId).toBeNull();
 });

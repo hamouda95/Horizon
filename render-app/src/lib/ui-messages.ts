@@ -8561,6 +8561,26 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Your access to this household',
     ar: 'وصولك إلى هذه الأسرة',
   },
+  'Dépenses arrêtées récemment': {
+    en: 'Spending that stopped recently',
+    ar: 'مصروفات توقفت مؤخرًا',
+  },
+  'Elles ne comptent plus dans les prévisions :': {
+    en: 'It no longer counts in the forecast:',
+    ar: 'لم تعد تُحسب في التوقعات:',
+  },
+  'Ce montant n’est pas lisible. Exemple : 12,50.': {
+    en: 'This amount cannot be read. Example: 12.50.',
+    ar: 'تعذرت قراءة هذا المبلغ. مثال: 12.50.',
+  },
+  'Soldes du fichier incomplets.': {
+    en: 'The balances in this file are incomplete.',
+    ar: 'أرصدة هذا الملف غير مكتملة.',
+  },
+  'Aucun solde dans ce fichier.': {
+    en: 'No balance in this file.',
+    ar: 'لا يوجد رصيد في هذا الملف.',
+  },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',

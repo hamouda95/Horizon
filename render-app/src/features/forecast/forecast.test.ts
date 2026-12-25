@@ -1,12 +1,14 @@
 import { expect, it } from 'vitest';
 import { detectRecurring } from './recurring';
 import {
+  type FixedItem,
+  type ForecastItem,
+  detections,
   fixedItems,
   forecastMonths,
   matchSaved,
+  settledIds,
   usualSpending,
-  type FixedItem,
-  type ForecastItem,
 } from './forecast';
 import type { Entry } from '../../hooks/household-data';
 import type { BudgetLine } from '../annual/annual-budget';
@@ -356,4 +358,51 @@ it('garde un loyer terminé pour les mois passés seulement', () => {
   expect(detectRecurring(rows, (x) => x.acc, [], '2026-12-24', true)).toMatchObject([
     { ended: true, amount: 85000 },
   ]);
+});
+it('oublie un loyer terminé, et n’ajoute pas deux fois celui qui le remplace', () => {
+  const people = [{ id: 'p', name: 'Camille Durand' }],
+    rows = [
+      ...['2026-06', '2026-07', '2026-08', '2026-09', '2026-10'].map((m) =>
+        e('PRLV ANCIEN BAILLEUR', 80000, m + '-05'),
+      ),
+      ...['2026-10', '2026-11', '2026-12'].map((m) => e('PRLV NOUVELLE AGENCE', 90000, m + '-05')),
+      ...['BOUCHER', 'PRIMEUR', 'POISSON'].map((shop, i) => e(shop, 40000, `2026-${['09', 10, 11][i]}-12`)),
+    ],
+    found = detections(
+      rows,
+      (x) => (x as { acc?: string }).acc,
+      () => 'p',
+      people,
+      '2026-12-24',
+      true,
+    ),
+    { fixed } = fixedItems([], found, '2027-01');
+  expect(fixed.map((f) => f.amount)).toEqual([90000]);
+  expect(usualSpending(rows, '2026-12', fixed, settledIds(found))).toBe(40000);
+  // Une prévision saisie à la main avant que la banque ne la montre laisse la place à une seule ligne.
+  const typed = {
+    id: 's',
+    kind: 'expense',
+    label: 'Loyer',
+    category_id: 'c',
+    amount_cents: 90000,
+    cadence: 'monthly',
+    start_month: '2027-01-01',
+    end_month: null,
+    match_key: null,
+    status: 'active',
+    person_id: null,
+    between_members: false,
+  } as ForecastItem;
+  expect(fixedItems([typed], found, '2027-01').fixed.map((f) => f.label)).toEqual(['Loyer']);
+});
+it('retrouve un salaire après une longue pause', () => {
+  const paid = (months: string[]) =>
+    months.map((m) => e('VIR SEPA EMPLOYEUR FICTIF', 240000, m + '-28', { kind: 'income' }));
+  expect(
+    run([
+      ...paid(['2026-01', '2026-02', '2026-03', '2026-04']),
+      ...paid(['2026-09', '2026-10', '2026-11']),
+    ]).map((f) => [f.amount, f.months, f.confidence]),
+  ).toEqual([[240000, 3, 'sure']]);
 });

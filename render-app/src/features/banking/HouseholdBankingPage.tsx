@@ -116,6 +116,7 @@ export default function HouseholdBankingPage({
   onImported,
   onEditEntry,
   onLearn,
+  onDraft,
   multiCurrency = false,
 }: {
   multiCurrency?: boolean;
@@ -130,6 +131,8 @@ export default function HouseholdBankingPage({
   onEditEntry: (entry: Entry) => void;
   /** Retient une correction groupée faite dans l'historique importé. */
   onLearn: (corrected: Entry[]) => Promise<void>;
+  /** Prévient l'app qu'un relevé est en cours de vérification : la page est alors gardée quand on va ailleurs. */
+  onDraft?: (open: boolean) => void;
 }) {
   const [newCurrency, setNewCurrency] = useState(appCurrency());
   const [accountSection, setAccountSection] = useState<
@@ -161,6 +164,8 @@ export default function HouseholdBankingPage({
     [flowChoice, setFlowChoice] = useState<Record<number, FlowType>>({}),
     [personChoice, setPersonChoice] = useState<Record<number, string>>({}),
     [ignored, setIgnored] = useState<Set<number>>(new Set());
+  const drafting = preview !== null;
+  useEffect(() => onDraft?.(drafting), [drafting]);
   const [archiveEntries, setArchiveEntries] = useState<ArchiveStatement[]>([]);
   const [newBalance, setNewBalance] = useState(''),
     [newBalanceDate, setNewBalanceDate] = useState(localToday());
@@ -1387,7 +1392,10 @@ export default function HouseholdBankingPage({
                   {!valuation && !balanceReconciliation?.latestBalance && lastOperationDate && (
                     <label className="bank-manual-balance">
                       <small>
-                        Aucun solde dans ce fichier. Solde du compte au{' '}
+                        {balanceReconciliation
+                          ? 'Soldes du fichier incomplets.'
+                          : 'Aucun solde dans ce fichier.'}{' '}
+                        Solde du compte au{' '}
                         {new Date(lastOperationDate + 'T12:00:00').toLocaleDateString(appLocale())}{' '}
                         (facultatif, visible dans votre appli bancaire)
                       </small>

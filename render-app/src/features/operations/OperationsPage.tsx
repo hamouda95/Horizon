@@ -549,7 +549,10 @@ export default function OperationsPage({
                 </button>
               )}
             </div>
-            <details className="reconcile-list">
+            <details
+              className="reconcile-list"
+              open={certain.some((p) => p.manual.amount !== p.imported.amount) || undefined}
+            >
               <summary>Voir le détail</summary>
               <ul>
                 {certain.map((p) => (

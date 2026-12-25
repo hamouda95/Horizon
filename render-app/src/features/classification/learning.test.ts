@@ -207,3 +207,25 @@ it('garde les anciennes règles et n’apprend pas les mots de la banque', () =>
   expect(learn('VIR EUROPEEN EMIS LOGITEL POUR: M DUPONT')).toBe('dupont');
   expect(learn('VIR RECU 9900000000000S DE: SOCIETE EXEMPLE')).toBe('societe exemple');
 });
+
+it('un salaire encore à vérifier limite aussi la règle d’un petit remboursement', () => {
+  const refund = op('VIR SEPA RECU SOCIETE EXEMPLE', 8430, {
+      kind: 'income',
+      flowType: 'refund',
+      categoryId: 'remb',
+    }),
+    salary = op('VIR SEPA RECU SOCIETE EXEMPLE', 250000, {
+      kind: 'income',
+      flowType: 'review',
+      categoryId: 'autre',
+    });
+  expect(rulesFromCorrections([refund], [], [salary])[0].amount_cents).toBe(8430);
+  // Même si le salaire a reçu sa catégorie dans le même lot, sans que sa nature soit confirmée.
+  expect(
+    rulesFromCorrections(
+      [refund, { ...salary, categoryId: 'salaire' }],
+      [],
+      [{ ...salary, categoryId: 'salaire' }],
+    ).map((r) => r.amount_cents),
+  ).toEqual([8430]);
+});

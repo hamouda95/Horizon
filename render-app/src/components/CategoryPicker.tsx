@@ -52,8 +52,16 @@ export default function CategoryPicker({
     list = useRef<HTMLUListElement>(null),
     input = useRef<HTMLInputElement>(null);
   const results = useMemo(() => searchOptions(all, open ? text : '').slice(0, 80), [all, text, open]);
+  // Without a search, the cursor starts on the current choice: Enter keeps it instead of taking the first line.
   useEffect(() => {
-    setCursor(0);
+    setCursor(
+      text
+        ? 0
+        : Math.max(
+            0,
+            results.findIndex((o) => o === current),
+          ),
+    );
   }, [text, open]);
   useEffect(() => {
     list.current?.querySelector(`[data-index="${cursor}"]`)?.scrollIntoView({ block: 'nearest' });
