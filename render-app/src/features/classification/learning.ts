@@ -104,8 +104,11 @@ export function rulesFromCorrections(
       (h) =>
         !group.some((e) => e.id === h.id) &&
         h.kind === kind &&
-        // Un salaire encore « à vérifier » suffit à limiter la règle d'un petit remboursement du même employeur.
-        (h.flowType !== 'review' || (kind === 'income' && recent[0].flowType !== 'standard')) &&
+        // Un salaire encore « à vérifier » suffit à limiter la règle d'un petit remboursement du même employeur, et
+        // un petit versement « à vérifier » empêche la règle du salaire de l'emporter avec lui.
+        (h.flowType !== 'review' ||
+          (kind === 'income' &&
+            (recent[0].flowType !== 'standard' || group.every((e) => h.amount * 2 < e.amount)))) &&
         transactionMerchantKey(h.label) === key &&
         (kind === 'income' || h.flowType !== recent[0].flowType || confirmed(h, rules)),
     );

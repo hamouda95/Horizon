@@ -228,3 +228,17 @@ it('ne double ni ne perd un trajet quand les références recommencent à chaque
   expect(rows.map((r) => known.has(r.fingerprint))).toEqual([true, false]);
   expect(rows[1].externalId).toBeNull();
 });
+
+it('ne prend pas des libellés qui se répètent pour une colonne de catégories', () => {
+  const rows = Array.from(
+    { length: 12 },
+    (_, i) =>
+      `0${(i % 9) + 1}/10/2026;${i % 2 ? 'PRLV BAILLEUR FICTIF' : 'CARTE EPICERIE FICTIVE'};${i + 3},10;`,
+  );
+  const { transactions, mapping } = parseDelimitedStatement(
+    ['Date;Libellé;Débit;Crédit', ...rows].join('\n'),
+    'r.csv',
+  );
+  expect(mapping?.category).toBe('');
+  expect(transactions.every((t) => !t.categoryHint)).toBe(true);
+});

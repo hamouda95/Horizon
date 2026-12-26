@@ -693,6 +693,9 @@ function csvRows(text: string) {
   const headerMapping = mapHeaders(parsed.headers, parsed.records);
   const hasHeaders = Boolean(parsed.headerRow < 15 && headerScore(parsed.headers) >= 2);
   const profiled = excelMapping(parsed.records);
+  // Une colonne déjà reconnue par son titre n'a pas un second rôle : des libellés qui se répètent ne sont pas des
+  // catégories.
+  const named = new Set(Object.values(headerMapping).filter(Boolean));
   const inferred = Object.fromEntries(
     (Object.keys(emptyMapping) as (keyof CsvMapping)[]).map((key) => [
       key,
@@ -701,7 +704,9 @@ function csvRows(text: string) {
           ? ''
           : key === 'amount' && (headerMapping.debit || headerMapping.credit)
             ? ''
-            : profiled[key]),
+            : named.has(profiled[key] || '')
+              ? ''
+              : profiled[key]),
     ]),
   ) as CsvMapping;
   Object.assign(inferred, extraColumns(hasHeaders ? parsed.headers : []));

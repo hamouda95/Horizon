@@ -115,6 +115,15 @@ function mergeTypes(current: string, opened: string[], edited: string[]): string
   return [...kept, ...edited.filter((name) => !opened.includes(name) && !kept.includes(name))];
 }
 
+/** Le titulaire, sous le nom de son compte : c'est lui que les virements reçus désignent. */
+const ownerDraft = (user: User) => {
+  const { first_name, last_name, full_name } = user.user_metadata;
+  const name = String([first_name, last_name].filter(Boolean).join(' ') || full_name || '')
+    .trim()
+    .slice(0, 60);
+  return { name: name || 'Moi', relationship: 'self' as const, isPrimary: true };
+};
+
 export default function Budget({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const userId = user.id;
   const firstName = String(
@@ -319,7 +328,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
   const [startingAccounts, setStartingAccounts] = useState<StartingAccountDraft[]>([]);
   const [peopleDraft, setPeopleDraft] = useState<
     { id?: string; name: string; relationship: 'self' | 'partner' | 'child' | 'other'; isPrimary?: boolean }[]
-  >([{ name: 'Moi', relationship: 'self', isPrimary: true }]);
+  >([ownerDraft(user)]);
   const [createNewHousehold, setCreateNewHousehold] = useState(false);
   const [theme, setTheme] = useState<ThemePreference>(
       ['light', 'dark', 'system'].includes(String(user.user_metadata.theme_preference))
@@ -592,7 +601,7 @@ export default function Budget({ user, onSignOut }: { user: User; onSignOut: () 
     setName('Notre nouveau foyer');
     setInc(incomeDefaults);
     setExp(expenseDefaults);
-    setPeopleDraft([{ name: 'Moi', relationship: 'self', isPrimary: true }]);
+    setPeopleDraft([ownerDraft(user)]);
     setModal('setup');
   }
   /** Ouvre un panneau depuis la barre du haut, avec ses champs remis à jour. */

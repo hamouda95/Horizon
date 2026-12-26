@@ -229,3 +229,14 @@ it('un salaire encore à vérifier limite aussi la règle d’un petit rembourse
     ).map((r) => r.amount_cents),
   ).toEqual([8430]);
 });
+
+it('corriger un salaire n’emporte pas un petit versement « à vérifier » du même employeur', () => {
+  const salaries = [pay(250000), pay(251500), pay(253000)],
+    refund = pay(10800, { categoryId: 'autres', flowType: 'review' }),
+    fixed = { ...salaries[2], incomeAllocation: 'next_month' as const },
+    rules = rulesFromCorrections([fixed], [], [...salaries, refund]);
+  expect(rules.map((r) => r.amount_cents)).toEqual([253000]);
+  expect(changedIds(planRuleApplication([...salaries, refund], rules))).not.toContain(refund.id);
+  // Un salaire « à vérifier » d'un montant voisin, lui, suit la correction.
+  expect(rulesFromCorrections([fixed], [], [pay(240000, { flowType: 'review' })])[0].amount_cents).toBeNull();
+});

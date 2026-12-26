@@ -6,7 +6,12 @@ const e = (
   categoryId: string,
   amount: number,
   date: string,
-  extra: Partial<{ flowType: string; frequency: 'monthly' | 'annual'; kind: 'income' | 'expense' }> = {},
+  extra: Partial<{
+    label: string;
+    flowType: string;
+    frequency: 'monthly' | 'annual';
+    kind: 'income' | 'expense';
+  }> = {},
 ) => ({
   kind: 'expense' as const,
   categoryId,
@@ -66,4 +71,16 @@ it('classe les catégories par ordre choisi, puis par importance', () => {
     { id: 'b', sort_order: 30 },
   ]);
   expect(moveInOrder([{ id: 'c' }], 'c', -1)).toEqual([]);
+});
+
+it('répartit sur douze mois une grosse dépense vue une seule fois, comme la taxe foncière', () => {
+  const rent = Array.from({ length: 9 }, (_, i) =>
+      e('impots', 1000, `2026-0${i + 1}-05`, { label: 'PRLV REDEVANCE FICTIVE' }),
+    ),
+    tax = e('impots', 84000, '2026-09-15', { label: 'PRLV TAXE FONCIERE' });
+  const [year] = suggestCategoryBudgets([...rent, tax], ['impots'], '2026-10');
+  expect(year).toMatchObject({ averageCents: 1000, annualShareCents: 7000 });
+  // Deux mois d'historique ne disent pas encore si la dépense revient.
+  const [young] = suggestCategoryBudgets([rent[7], tax], ['impots'], '2026-10');
+  expect(young.annualShareCents).toBe(0);
 });

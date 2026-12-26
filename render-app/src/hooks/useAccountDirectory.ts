@@ -10,6 +10,7 @@ export function useAccountDirectory(householdId: string, version: number) {
     [byTransaction, setByTransaction] = useState<Map<string, string>>(new Map()),
     [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (!householdId) return; // Compte sans foyer : rien à lire.
     let live = true;
     void (async () => {
       try {
