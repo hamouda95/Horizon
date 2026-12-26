@@ -1,10 +1,13 @@
+import { revealForm } from '../../lib/reveal-errors';
+import { confirmText } from '../../lib/confirm';
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
 import { displayText } from '../../lib/text';
 import { monthlyContribution } from './goal-plan';
 import { localToday } from '../../lib/dates';
 import { appLocale } from '../../lib/locale';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Pencil, Trash2, X } from 'lucide-react';
 import type { Tables } from '../../lib/database.types';
 import { collectPages } from '../../lib/pagination';
@@ -74,7 +77,7 @@ export default function HouseholdGoalsPage({
       setGoals((goalResult.data || []) as Goal[]);
       setMovements(movementRows);
     } catch (e) {
-      setError((e as Error).message || 'Impossible de charger les objectifs.');
+      setError(errorMessage(e, 'Impossible de charger les objectifs.'));
     }
     setLoading(false);
   }
@@ -87,12 +90,14 @@ export default function HouseholdGoalsPage({
     setTarget('');
     setTargetDate('');
   }
+  const form = useRef<HTMLFormElement>(null);
   function edit(goal: Goal) {
     setEditingId(goal.id);
     setTitle(goal.title);
     setTarget(String(goal.target_cents / 100));
     setTargetDate(goal.target_date || '');
     setError('');
+    revealForm(form.current);
   }
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -113,7 +118,7 @@ export default function HouseholdGoalsPage({
     const result = editingId
       ? await supabase.from('household_savings_goals').update(payload).eq('id', editingId)
       : await supabase.from('household_savings_goals').insert(payload);
-    if (result.error) setError(result.error.message);
+    if (result.error) setError(errorMessage(result.error));
     else {
       setNotice(editingId ? 'Objectif mis à jour.' : 'Objectif créé.');
       reset();
@@ -123,15 +128,13 @@ export default function HouseholdGoalsPage({
   }
   async function remove(goal: Goal) {
     if (
-      !window.confirm(
-        `Supprimer l’objectif « ${goal.title} » ? Les mouvements restent dans le suivi général.`,
-      )
+      !confirmText(`Supprimer l’objectif « ${goal.title} » ? Les mouvements restent dans le suivi général.`)
     )
       return;
     setBusy(true);
     setError('');
     const { error: removeError } = await supabase.from('household_savings_goals').delete().eq('id', goal.id);
-    if (removeError) setError(removeError.message);
+    if (removeError) setError(errorMessage(removeError));
     else {
       setNotice('Objectif supprimé. Les mouvements associés restent dans le journal.');
       if (editingId === goal.id) reset();
@@ -246,8 +249,9 @@ export default function HouseholdGoalsPage({
                     return (
                       plan && (
                         <small className="goal-plan">
-                          À mettre de côté : <b>{fmt(plan.cents)} par mois</b> pendant {plan.months} mois pour
-                          tenir l’échéance
+                          {displayText(
+                            `À mettre de côté : ${fmt(plan.cents)} par mois pendant ${plan.months} mois pour tenir l’échéance`,
+                          )}
                         </small>
                       )
                     );
@@ -270,7 +274,7 @@ export default function HouseholdGoalsPage({
             </button>
           )}
         </div>
-        <form className="product-form" onSubmit={save}>
+        <form ref={form} className="product-form" onSubmit={save}>
           <label>
             Nom du projet
             <input

@@ -44,7 +44,7 @@ export default function HouseholdPulse({
           collectPages(async (after) => {
             let q = supabase
               .from('household_obligations')
-              .select('id,title,amount_cents,frequency,due_day,due_month')
+              .select('id,title,amount_cents,frequency,due_day,due_month,created_at')
               .eq('household_id', householdId)
               .eq('active', true)
               .order('id')

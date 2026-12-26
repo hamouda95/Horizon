@@ -1,3 +1,5 @@
+import { shortDate } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import { CheckCircle2, FileUp } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import InfoTip from '../../components/InfoTip';
@@ -41,6 +43,7 @@ import {
   overlappingAccount,
   repeatedUserOperations,
   userFingerprints,
+  alignWithKnown,
 } from './bank-dedup';
 import type { CsvMapping, StatementPreview, StatementTransaction } from './bank-import';
 import { parseTabularTransactions, reconcileStatementBalances } from './bank-import';
@@ -113,6 +116,7 @@ export default function HouseholdBankingPage({
   onImported,
   onEditEntry,
   onLearn,
+  onDraft,
   multiCurrency = false,
 }: {
   multiCurrency?: boolean;
@@ -127,6 +131,8 @@ export default function HouseholdBankingPage({
   onEditEntry: (entry: Entry) => void;
   /** Retient une correction groupée faite dans l'historique importé. */
   onLearn: (corrected: Entry[]) => Promise<void>;
+  /** Prévient l'app qu'un relevé est en cours de vérification : la page est alors gardée quand on va ailleurs. */
+  onDraft?: (open: boolean) => void;
 }) {
   const [newCurrency, setNewCurrency] = useState(appCurrency());
   const [accountSection, setAccountSection] = useState<
@@ -158,6 +164,8 @@ export default function HouseholdBankingPage({
     [flowChoice, setFlowChoice] = useState<Record<number, FlowType>>({}),
     [personChoice, setPersonChoice] = useState<Record<number, string>>({}),
     [ignored, setIgnored] = useState<Set<number>>(new Set());
+  const drafting = preview !== null;
+  useEffect(() => onDraft?.(drafting), [drafting]);
   const [archiveEntries, setArchiveEntries] = useState<ArchiveStatement[]>([]);
   const [newBalance, setNewBalance] = useState(''),
     [newBalanceDate, setNewBalanceDate] = useState(localToday());
@@ -221,7 +229,7 @@ export default function HouseholdBankingPage({
       );
       if (!accountId && accountRows[0]) setAccountId(accountRows[0].id);
     } catch (e) {
-      setError((e as Error).message || 'Impossible de charger les comptes bancaires.');
+      setError(errorMessage(e, 'Impossible de charger les comptes bancaires.'));
     } finally {
       setLoading(false);
     }
@@ -258,17 +266,27 @@ export default function HouseholdBankingPage({
     selectedBalanceAccount?.balance_as_of,
     selectedBalanceAccount?.effective_balance_cents,
   ]);
-  const parsed = useMemo(() => {
+  const readRows = useMemo(() => {
     if (!preview) return [];
     return (preview.format === 'csv' || preview.format === 'xlsx') && mapping
       ? parseTabularTransactions(
           preview.records,
           mapping,
           selectedAccount?.currency || appCurrency(),
-          preview.format === 'csv' || preview.hasHeaders ? 2 : 1,
+          preview.firstRowNumber,
         )
       : preview.transactions;
   }, [preview, mapping, selectedAccount?.currency]);
+  // Rows this account already holds take their stored identity, even when another export words them differently.
+  const parsed = useMemo(
+    () =>
+      alignWithKnown(
+        readRows,
+        transactions.filter((transaction) => transaction.bank_account_id === accountId),
+        preview?.format,
+      ),
+    [readRows, transactions, accountId, preview?.format],
+  );
   const linkedTransactionIds = useMemo(
     () => new Set(entries.flatMap((entry) => (entry.bankTransactionId ? [entry.bankTransactionId] : []))),
     [entries],
@@ -438,12 +456,12 @@ export default function HouseholdBankingPage({
       } else if (data.transactions.length) {
         setFileFeedback({
           kind: 'success',
-          message: `${data.transactions.length} opération${data.transactions.length === 1 ? '' : 's'} détectée${data.transactions.length === 1 ? '' : 's'}. Vérifiez-les avant l’import.`,
+          message: `${plural(data.transactions.length, 'opération détectée', 'opérations détectées')}. Vérifiez avant d’importer.`,
         });
       } else setFileFeedback({ kind: 'error', message: 'Aucune opération détectée dans ce fichier.' });
       await onImported();
     } catch (e) {
-      setFileFeedback({ kind: 'error', message: (e as Error).message || 'Le relevé n’a pas pu être lu.' });
+      setFileFeedback({ kind: 'error', message: errorMessage(e, 'Le relevé n’a pas pu être lu.') });
     } finally {
       setBusy(false);
     }
@@ -458,7 +476,7 @@ export default function HouseholdBankingPage({
             preview.records,
             next,
             selectedAccount?.currency || appCurrency(),
-            preview.format === 'csv' || preview.hasHeaders ? 2 : 1,
+            preview.firstRowNumber,
           )
         : preview.transactions;
     const defaults: Record<number, string> = {},
@@ -505,7 +523,7 @@ export default function HouseholdBankingPage({
         { id: 'new', name, type: newType, source, balance: newBalance, date: newBalanceDate },
       ])[0];
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
       return;
     }
     setBusy(true);
@@ -531,7 +549,7 @@ export default function HouseholdBankingPage({
         'id,name,source_name,account_type,currency,balance_cents,balance_as_of,provider,status,owner_user_id,owner_person_id',
       )
       .single();
-    if (createError) setError(createError.message);
+    if (createError) setError(errorMessage(createError));
     else {
       setAccounts((rows) => [data as Account, ...rows]);
       setAccountId(data.id);
@@ -681,7 +699,7 @@ export default function HouseholdBankingPage({
         `${plural(imported, 'opération ajoutée', 'opérations ajoutées')} au bilan${duplicates ? `; ${plural(duplicates, 'opération déjà synchronisée', 'opérations déjà synchronisées')}` : ''}. Catégories estimées automatiquement, à vérifier dans le bilan.${synced ? '' : ' Actualisez le bilan si les chiffres ne se mettent pas à jour.'}`,
       );
     } catch (e) {
-      setError((e as Error).message || 'Les opérations n’ont pas pu être ajoutées au bilan.');
+      setError(errorMessage(e, 'Les opérations n’ont pas pu être ajoutées au bilan.'));
     } finally {
       setBusy(false);
     }
@@ -908,7 +926,7 @@ export default function HouseholdBankingPage({
             suggested_label: row.suggestedLabel || null,
             category_hint: row.categoryHint || null,
             parent_category_hint: row.parentCategoryHint || null,
-            reference: row.externalId || null,
+            reference: row.externalId || row.reference || null,
             row_number: row.rowNumber,
             balance_cents: row.balanceCents ?? null,
           },
@@ -923,6 +941,17 @@ export default function HouseholdBankingPage({
         duplicates += result.duplicates;
       }
       // Chaque ligne corrigée dans l'aperçu est retenue, même si elle contredit une ancienne règle.
+      const classified = (row: StatementTransaction): Classified => ({
+        id: row.fingerprint,
+        kind: row.amountCents > 0 ? 'income' : 'expense',
+        label: rowLabel(row),
+        amount: Math.abs(row.amountCents),
+        date: row.transactionDate,
+        categoryId: categoryChoice[row.rowNumber],
+        subcategoryId: subcategoryByRow.get(row.rowNumber) || null,
+        flowType: chosenFlow(row),
+        incomeAllocation: allocationFor(ruleForRow(row, merchantRules), row.transactionDate, chosenFlow(row)),
+      });
       const corrected = rows
         .filter(
           (row) =>
@@ -930,26 +959,14 @@ export default function HouseholdBankingPage({
             (subcategoryChoice[row.rowNumber] || '') !== (suggestedSubcategoryChoice[row.rowNumber] || '') ||
             chosenFlow(row) !== suggestedFlow(row),
         )
-        .map((row): Classified => ({
-          id: row.fingerprint,
-          kind: row.amountCents > 0 ? 'income' : 'expense',
-          label: rowLabel(row),
-          amount: Math.abs(row.amountCents),
-          date: row.transactionDate,
-          categoryId: categoryChoice[row.rowNumber],
-          subcategoryId: subcategoryByRow.get(row.rowNumber) || null,
-          flowType: chosenFlow(row),
-          incomeAllocation: allocationFor(
-            ruleForRow(row, merchantRules),
-            row.transactionDate,
-            chosenFlow(row),
-          ),
-        }));
-      const learnedRules = rulesFromCorrections(corrected, merchantRules, entries);
+        .map(classified);
+      // Les autres lignes du fichier comptent aussi : corriger un petit remboursement ne doit pas déclasser le salaire.
+      const history = [...entries, ...rows.map(classified)];
+      const learnedRules = rulesFromCorrections(corrected, merchantRules, history);
       if (learnedRules.length) {
         try {
-          await deleteRules(householdId, outdatedRules(corrected, learnedRules, merchantRules));
           await saveRules(householdId, userId, learnedRules);
+          await deleteRules(householdId, outdatedRules(corrected, learnedRules, merchantRules));
           learnedCount = learnedRules.length;
         } catch {
           learningError = true;
@@ -994,9 +1011,10 @@ export default function HouseholdBankingPage({
       setPreview(null);
       setMapping(null);
       setFileName('');
+      setFileFeedback(null);
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'L’import a échoué. Vérifiez l’historique avant de relancer.');
+      setError(errorMessage(e, 'L’import a échoué. Vérifiez l’historique avant de relancer.'));
     } finally {
       setBusy(false);
     }
@@ -1374,11 +1392,15 @@ export default function HouseholdBankingPage({
                   {!valuation && !balanceReconciliation?.latestBalance && lastOperationDate && (
                     <label className="bank-manual-balance">
                       <small>
-                        Aucun solde dans ce fichier. Solde du compte au{' '}
+                        {balanceReconciliation
+                          ? 'Soldes du fichier incomplets.'
+                          : 'Aucun solde dans ce fichier.'}{' '}
+                        Solde du compte au{' '}
                         {new Date(lastOperationDate + 'T12:00:00').toLocaleDateString(appLocale())}{' '}
                         (facultatif, visible dans votre appli bancaire)
                       </small>
                       <input
+                        className="plain-field"
                         inputMode="decimal"
                         placeholder="ex. 1 250,00"
                         value={manualBalance}
@@ -1457,7 +1479,7 @@ export default function HouseholdBankingPage({
                       .filter((item) => item.candidateBalancesCents.length > 1)
                       .map(
                         (item) =>
-                          ` Valeurs divergentes le ${item.date}: ${item.candidateBalancesCents.map((value) => fmt(value)).join(' / ')}${item.selectedBalanceCents !== null ? ` (${fmt(item.selectedBalanceCents)} retenu par réconciliation)` : ''}.`,
+                          ` Valeurs divergentes le ${shortDate(item.date)} : ${item.candidateBalancesCents.map((value) => fmt(value)).join(' / ')}${item.selectedBalanceCents !== null ? ` (${fmt(item.selectedBalanceCents)} retenu par réconciliation)` : ''}.`,
                       )
                       .join('')}
                   </small>

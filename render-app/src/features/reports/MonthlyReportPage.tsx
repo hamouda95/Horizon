@@ -2,7 +2,7 @@ import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
 import { displayText } from '../../lib/text';
 import { niceAxisMax } from '../../lib/chart-scale';
-import { overallBudget } from '../budget/overall-budget';
+import { budgetedSpending, overallBudget } from '../budget/overall-budget';
 import { useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { Entry } from '../../hooks/household-data';
@@ -45,7 +45,8 @@ export default function MonthlyReportPage({
     flows = p.flows,
     plan = plans.find((x) => x.month === month + '-01'),
     caps = categoryBudgets.filter((b) => b.month === month + '-01'),
-    limit = overallBudget(plan?.expense_cents, caps).cents;
+    { cents: limit, source } = overallBudget(plan?.expense_cents, caps),
+    { counted, outside } = budgetedSpending(source, caps, p.byCategory, p.expense);
   const forecast = monthlyForecast(entries, month),
     reserve = entries.reduce((n, e) => n + (e.flowType === 'standard' ? annualProvision(e, month) : 0), 0),
     categories = expenseDistribution(p.rows),
@@ -135,7 +136,7 @@ export default function MonthlyReportPage({
   );
   const slices = (kind: 'income' | 'expense') =>
     p.rows
-      .filter((e) => e.kind === kind && ['standard', 'review'].includes(e.flowType || 'standard'))
+      .filter((e) => e.kind === kind && (e.flowType || 'standard') === 'standard')
       .map((e) => ({ name: e.category, amount: e.amount }));
   const donuts = (
     <div className="overview-donuts">
@@ -154,7 +155,7 @@ export default function MonthlyReportPage({
         emptyText="Aucune sortie d’argent sur ce mois."
       />
       <InfoTip>
-        Mouvements courants et à vérifier, hors virements internes, épargne, placements et prêts.
+        Mouvements courants, hors opérations à vérifier, virements internes, épargne, placements et prêts.
       </InfoTip>
     </div>
   );
@@ -182,7 +183,10 @@ export default function MonthlyReportPage({
           {
             label: 'Consommation',
             value: fmt(p.expense),
-            hint: limit !== null ? 'Plafond : ' + fmt(limit) : 'Aucun plafond global',
+            hint:
+              limit === null
+                ? 'Aucun plafond global'
+                : 'Plafond : ' + fmt(limit) + (outside > 0 ? ' · hors plafond : ' + fmt(outside) : ''),
           },
           {
             label: 'Reste après mouvements',
@@ -240,7 +244,7 @@ export default function MonthlyReportPage({
               </div>
               <div>
                 <small>Marge budgétaire</small>
-                <b>{limit === null ? '—' : fmt(limit - p.expense)}</b>
+                <b>{limit === null ? '—' : fmt(limit - counted)}</b>
                 <span>Plafond − consommation confirmée</span>
               </div>
             </div>

@@ -1,3 +1,6 @@
+import { confirmText } from '../../lib/confirm';
+import { shortDate } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import type { Dispatch, SetStateAction } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import CategoryDonut from '../../components/CategoryDonut';
@@ -137,7 +140,7 @@ export default function OperationsPage({
     } catch (e) {
       setError(
         (done ? plural(done, 'saisie confirmée', 'saisies confirmées') + '. ' : '') +
-          ((e as Error).message || 'Confirmation impossible.'),
+          errorMessage(e, 'Confirmation impossible.'),
       );
     } finally {
       setBusy(false);
@@ -183,7 +186,7 @@ export default function OperationsPage({
                 e.date <= localToday() &&
                 matchesFilters(e, { ...filters, category: '' }, ctx, month) &&
                 matchesQuery(e, query, ctx) &&
-                (flow || ['standard', 'review'].includes(e.flowType || 'standard')),
+                (flow || (e.flowType || 'standard') === 'standard'),
             )
             .map((e) => ({ name: e.category, amount: e.amount }))
         : [],
@@ -252,7 +255,7 @@ export default function OperationsPage({
     if (busy || !ids.length) return;
     if (
       act === 'delete' &&
-      !window.confirm(
+      !confirmText(
         (ids.length === 1
           ? 'Supprimer cette opération ? Sa transaction bancaire liée et son rapprochement éventuel seront aussi supprimés.'
           : `Supprimer ${plural(ids.length, 'opération sélectionnée', 'opérations sélectionnées')} ? Leurs transactions bancaires liées et leurs rapprochements seront aussi supprimés.`) +
@@ -289,7 +292,7 @@ export default function OperationsPage({
       );
       if (result.error) {
         setError(
-          `${result.processed ? done(result.processed) + ' avant l’interruption. ' : ''}${result.error.message || 'Action groupée impossible.'}`,
+          `${result.processed ? done(result.processed) + ' avant l’interruption. ' : ''}${errorMessage(result.error, 'Action groupée impossible.')}`,
         );
       } else {
         setSelected(new Set());
@@ -308,7 +311,7 @@ export default function OperationsPage({
       }
       await onChanged();
     } catch (e) {
-      setError((e as Error).message || 'Action groupée impossible.');
+      setError(errorMessage(e, 'Action groupée impossible.'));
       await onChanged();
     } finally {
       setProgress('');
@@ -546,18 +549,23 @@ export default function OperationsPage({
                 </button>
               )}
             </div>
-            <details className="reconcile-list">
+            <details
+              className="reconcile-list"
+              open={certain.some((p) => p.manual.amount !== p.imported.amount) || undefined}
+            >
               <summary>Voir le détail</summary>
               <ul>
                 {certain.map((p) => (
                   <li key={p.imported.id}>
                     <span>
                       <b>{displayText(p.manual.label)}</b>
-                      <small>{displayText(`${p.manual.date} · saisie`)}</small>
+                      <small>
+                        {displayText(`${shortDate(p.manual.date)} · saisie · ${money(p.manual.amount)}`)}
+                      </small>
                     </span>
                     <span>
                       <b>{displayText(p.imported.label)}</b>
-                      <small>{displayText(`${p.imported.date} · banque`)}</small>
+                      <small>{displayText(`${shortDate(p.imported.date)} · banque`)}</small>
                     </span>
                     <strong>{money(p.imported.amount)}</strong>
                     <button
@@ -575,7 +583,7 @@ export default function OperationsPage({
                     <span>
                       <b>{displayText(g.imported.label)}</b>
                       <small>
-                        {displayText(`${g.imported.date} · banque · plusieurs saisies possibles`)}
+                        {displayText(`${shortDate(g.imported.date)} · banque · plusieurs saisies possibles`)}
                       </small>
                     </span>
                     <strong>{money(g.imported.amount)}</strong>
@@ -587,7 +595,7 @@ export default function OperationsPage({
                         disabled={busy}
                         onClick={() => void confirmManual([{ manual: m, imported: g.imported }])}
                       >
-                        {displayText(`C’est « ${m.label} » du ${m.date}`)}
+                        {displayText(`C’est « ${m.label} » du ${shortDate(m.date)}`)}
                       </button>
                     ))}
                   </li>
@@ -615,7 +623,7 @@ export default function OperationsPage({
                 disabled={busy}
                 onClick={() => {
                   if (
-                    window.confirm(
+                    confirmText(
                       translateDisplayed(
                         `Classer ces ${transfers.length} virements comme transferts internes ? Ils ne compteront plus ni comme dépenses, ni comme revenus.`,
                       ),
@@ -634,11 +642,11 @@ export default function OperationsPage({
                   <li key={p.out.id}>
                     <span>
                       <b>{displayText(p.out.label)}</b>
-                      <small>{displayText(`${p.out.date} · ${bankOf(p.out)}`)}</small>
+                      <small>{displayText(`${shortDate(p.out.date)} · ${bankOf(p.out)}`)}</small>
                     </span>
                     <span>
                       <b>{displayText(p.in.label)}</b>
-                      <small>{displayText(`${p.in.date} · ${bankOf(p.in)}`)}</small>
+                      <small>{displayText(`${shortDate(p.in.date)} · ${bankOf(p.in)}`)}</small>
                     </span>
                     <strong>{money(p.out.amount)}</strong>
                     <button
@@ -676,7 +684,7 @@ export default function OperationsPage({
                 disabled={busy}
                 onClick={() => {
                   if (
-                    window.confirm(
+                    confirmText(
                       translateDisplayed(
                         `Classer ${internal.length} opérations comme virements internes ? Elles ne compteront plus comme ${kind === 'expense' ? 'dépenses' : 'revenus'}. Vous pourrez modifier chacune ensuite.`,
                       ),

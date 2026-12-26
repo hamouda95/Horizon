@@ -131,3 +131,18 @@ it('donne le même reste dans « Mon mois », la vue d’ensemble et le bilan, p
     ).toBe(left(who));
   expect(financialPeriod(rows, '2026-12', '2026-12-24').balance).toBe(left());
 });
+it('compte le virement même si le libellé cite aussi son titulaire', () => {
+  const sent = e(
+      'a',
+      'expense',
+      'VIR SEPA EMIS ALEX DURAND · LOYER CAMILLE',
+      70000,
+      '2026-12-02',
+      'transfer',
+    ),
+    received = e('b', 'income', 'VIR SEPA RECU CAMILLE DURAND', 70000, '2026-12-02', 'transfer'),
+    both = e('a', 'expense', 'VIR CAMILLE DURAND VERS ALEX DURAND', 70000, '2026-11-02', 'transfer');
+  expect(memberTransfers([sent, received, both], owner, people)).toEqual(
+    new Set([sent.id, received.id, both.id]),
+  );
+});

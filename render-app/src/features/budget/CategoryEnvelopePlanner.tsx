@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { appCurrency, currencySymbol } from '../../lib/currency';
 import { displayText } from '../../lib/text';
 import type { CategoryBudget } from './recurring-budgets';
@@ -68,7 +69,7 @@ export default function CategoryEnvelopePlanner({
       .eq('month', `${month}-01`);
     if (version !== sequence.current) return;
     if (queryError) {
-      setError(queryError.message);
+      setError(errorMessage(queryError));
       setLoading(false);
       return;
     }
@@ -108,7 +109,7 @@ export default function CategoryEnvelopePlanner({
         { household_id: householdId, category_id: category.id, month: `${month}-01`, amount_cents: cents },
         { onConflict: 'household_id,category_id,month' },
       );
-    if (saveError) setError(saveError.message);
+    if (saveError) setError(errorMessage(saveError));
     else {
       dirty.current.delete(category.id);
       setNotice(`Enveloppe « ${category.name} » enregistrée.`);
@@ -127,7 +128,7 @@ export default function CategoryEnvelopePlanner({
       .from('monthly_category_budgets')
       .delete()
       .eq('id', envelope.id);
-    if (deleteError) setError(deleteError.message);
+    if (deleteError) setError(errorMessage(deleteError));
     else {
       dirty.current.delete(category.id);
       setNotice(`Enveloppe « ${category.name} » supprimée.`);

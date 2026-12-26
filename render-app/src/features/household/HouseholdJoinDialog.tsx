@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { displayText } from '../../lib/text';
 import { useState } from 'react';
 import { ArrowRight, Link2 } from 'lucide-react';
@@ -35,9 +36,7 @@ export default function HouseholdJoinDialog({
         );
       await onJoined(result.household_id, result.household_name);
     } catch (caught) {
-      setError(
-        (caught as Error).message || 'Impossible de rejoindre ce foyer. Vérifiez le lien et réessayez.',
-      );
+      setError(errorMessage(caught, 'Impossible de rejoindre ce foyer. Vérifiez le lien et réessayez.'));
     } finally {
       setBusy(false);
     }
@@ -55,11 +54,11 @@ export default function HouseholdJoinDialog({
         <div className="join-link-field">
           <Link2 size={17} />
           <input
-            autoFocus
+            data-autofocus
             required
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            placeholder="Https://…?invite=…"
+            placeholder="https://…?invite=…"
             autoComplete="off"
           />
         </div>

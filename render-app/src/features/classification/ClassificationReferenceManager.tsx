@@ -1,3 +1,5 @@
+import { confirmText } from '../../lib/confirm';
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { SortButton, ariaSort, sortRows, type SortState } from '../../components/SortHeader';
 import { displayText, plural } from '../../lib/text';
@@ -68,7 +70,7 @@ export default function ClassificationReferenceManager({
     try {
       setLoadedRules(await fetchRules(householdId));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   }, [householdId, providedRules]);
   useEffect(() => {
@@ -109,7 +111,7 @@ export default function ClassificationReferenceManager({
       setNotice(await task());
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Action impossible.');
+      setError(errorMessage(e, 'Action impossible.'));
     } finally {
       setBusy(false);
     }
@@ -181,7 +183,7 @@ export default function ClassificationReferenceManager({
   async function remove(keys: string[]) {
     if (!keys.length) return;
     if (
-      !window.confirm(
+      !confirmText(
         `Supprimer ${plural(keys.length, 'règle', 'règles')} ? Les opérations déjà classées ne changent pas.`,
       )
     )
@@ -199,7 +201,7 @@ export default function ClassificationReferenceManager({
   async function removeAll() {
     if (
       !rules.length ||
-      !window.confirm(
+      !confirmText(
         `Supprimer les ${rules.length} règles du foyer ? Les opérations déjà classées ne changent pas.`,
       )
     )
@@ -218,7 +220,7 @@ export default function ClassificationReferenceManager({
   async function applyToExisting() {
     if (!plan || !pending) return;
     if (
-      !window.confirm(
+      !confirmText(
         `Appliquer les règles à ${plural(pending, 'opération existante', 'opérations existantes')} ? Leur catégorie et leur nature seront remplacées par celles des règles. Les montants et les dates ne changent pas.`,
       )
     )
@@ -243,7 +245,11 @@ export default function ClassificationReferenceManager({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -363,6 +369,7 @@ export default function ClassificationReferenceManager({
           <div className="selection-toolbar">
             <input
               type="search"
+              className="plain-field"
               aria-label="Rechercher une règle"
               placeholder="Rechercher une règle ou une catégorie"
               value={filter}

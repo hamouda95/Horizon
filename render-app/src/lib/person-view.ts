@@ -1,5 +1,6 @@
 import type { Entry } from '../hooks/household-data';
 import type { FilterAccount } from './entry-filters';
+import { counterpartyPart } from '../features/classification/merchant-knowledge';
 
 // Each adult follows their own money, and the household adds everyone up. In a personal view, money sent to the other
 // member really leaves the pocket, so it counts; the two sides cancel out in the household, where it never does.
@@ -36,10 +37,15 @@ export function memberTransfers<T extends PersonEntry>(
     const present = new Set(fold(label));
     return words.filter((p) => p.words.some((w) => uses.get(w) === 1 && present.has(w))).map((p) => p.id);
   };
+  // The holder's own name on the line says nothing about the other side.
+  const others = (label: string, owner: string) => {
+    const party = named(counterpartyPart(label)).filter((id) => id !== owner);
+    return party.length ? party : named(label).filter((id) => id !== owner);
+  };
   const rows = entries
     .filter((e) => e.flowType === 'transfer' && ownerOf(e))
-    .map((entry) => ({ entry, owner: ownerOf(entry)!, names: named(entry.label) }));
-  const direct = rows.filter((r) => r.names.length > 0 && !r.names.includes(r.owner)),
+    .map((entry) => ({ entry, owner: ownerOf(entry)!, names: others(entry.label, ownerOf(entry)!) }));
+  const direct = rows.filter((r) => r.names.length > 0),
     silent = rows.filter((r) => r.names.length === 0),
     result = new Set(direct.map((r) => r.entry.id)),
     paired = new Set<string>();

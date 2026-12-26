@@ -1,5 +1,5 @@
 import { displayText, plural } from '../lib/text';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import type { Entry } from '../hooks/household-data';
 import type { CategoryBudget } from '../hooks/useCategoryBudgets';
@@ -29,6 +29,12 @@ export default function BudgetNotifications({
 }) {
   const [open, setOpen] = useState(false),
     [read, setRead] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [open]);
   const month = today.slice(0, 7);
   const alerts = categories
     .filter((c) => c.kind === 'expense')

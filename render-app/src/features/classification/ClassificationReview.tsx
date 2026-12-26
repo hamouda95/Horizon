@@ -1,3 +1,5 @@
+import { shortDate } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { displayText, plural } from '../../lib/text';
 import { referenceMatch } from './classification-reference';
@@ -121,7 +123,7 @@ export default function ClassificationReview({
       await onChanged();
     } catch (e) {
       setError(
-        `${plural(updated, 'correction enregistrée', 'corrections enregistrées')}. ${(e as Error).message}`,
+        `${plural(updated, 'correction enregistrée', 'corrections enregistrées')}. ${errorMessage(e)}`,
       );
       await onChanged();
     } finally {
@@ -177,7 +179,7 @@ export default function ClassificationReview({
           <span>
             <b>{displayText(entry.label)}</b>
             <small>
-              {entry.date} · {displayText(entry.category)} →{' '}
+              {shortDate(entry.date)} · {displayText(entry.category)} →{' '}
               {displayText(categories.find((c) => c.id === categoryId)?.name)}
               {subcategoryId ? ' / ' + subcategories.find((s) => s.id === subcategoryId)?.name : ''}
               {flowType !== entry.flowType ? ' · ' + flowTypeLabel(flowType, entry.kind) : ''}

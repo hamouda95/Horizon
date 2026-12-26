@@ -1,3 +1,5 @@
+import { longMonth } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency, currencySymbol } from '../../lib/currency';
 import { displayText } from '../../lib/text';
@@ -73,7 +75,11 @@ export default function RecurringBudgetPlanner({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       <form
         className="recurring-budget-form"
         onSubmit={(e) => {
@@ -81,7 +87,7 @@ export default function RecurringBudgetPlanner({
           setBusy(true);
           setError('');
           void save()
-            .catch((e) => setError(e.message))
+            .catch((e) => setError(errorMessage(e)))
             .finally(() => setBusy(false));
         }}
       >
@@ -110,7 +116,7 @@ export default function RecurringBudgetPlanner({
             )
           }
         >
-          Reprendre les plafonds de {month}
+          Reprendre les plafonds de {longMonth(month)}
         </button>
         <div className="recurring-budget-grid">
           {expense.map((c) => {

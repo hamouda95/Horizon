@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { Consumption } from '../../components/Charts';
 import PeriodControl from '../../components/PeriodControl';
@@ -90,7 +91,7 @@ export default function BudgetSettings({
         { household_id: home.id, month: month + '-01', income_cents: i, expense_cents: x },
         { onConflict: 'household_id,month' },
       );
-    if (err) setError(err.message);
+    if (err) setError(errorMessage(err));
     else {
       planDirty.current = false;
       if (!(await reload()))

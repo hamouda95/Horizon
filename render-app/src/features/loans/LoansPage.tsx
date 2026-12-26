@@ -1,3 +1,6 @@
+import { confirmText } from '../../lib/confirm';
+import { shortDate } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import { appCurrency } from '../../lib/currency';
 import { displayText, plural } from '../../lib/text';
 import { ModuleHeader, MetricStrip, ModuleTabs, ModuleDrawer } from '../../components/ModuleUI';
@@ -77,21 +80,14 @@ export default function LoansPage({
   async function linkEntry(loan: Loan) {
     const entry = entries.find((e) => e.id === linkId);
     if (!entry) throw Error('Choisissez une opération.');
-    const categoryName = entry.kind === 'income' ? 'Remboursement de prêt' : 'Prêt à un ami';
-    const { data: category } = await supabase
-      .from('categories')
-      .select('id')
-      .eq('household_id', householdId)
-      .eq('kind', entry.kind)
-      .eq('name', categoryName)
-      .maybeSingle();
+    const category = await loanCategory(entry);
     const { data, error } = await supabase
       .from('entries')
       .update({
         loan_id: loan.id,
         flow_type: 'loan',
         payment_method: linkMethod,
-        ...(category ? { category_id: category.id, subcategory_id: null } : {}),
+        ...(category ? { category_id: category, subcategory_id: null } : {}),
       })
       .eq('id', entry.id)
       .eq('household_id', householdId)
@@ -111,23 +107,26 @@ export default function LoansPage({
         : /\b(retrait|especes)\b/i.test(label)
           ? 'cash'
           : 'other';
-  // Attaches an existing operation to a loan: nature « Prêt », loan category, payment method kept or guessed.
-  async function attachEntry(loan: Loan, entry: Entry, method: string) {
-    const categoryName = entry.kind === 'income' ? 'Remboursement de prêt' : 'Prêt à un ami';
-    const { data: category } = await supabase
+  async function loanCategory(entry: Entry): Promise<string | null> {
+    const { data } = await supabase
       .from('categories')
       .select('id')
       .eq('household_id', householdId)
       .eq('kind', entry.kind)
-      .eq('name', categoryName)
+      .eq('name', entry.kind === 'income' ? 'Remboursement de prêt' : 'Prêt à un ami')
       .maybeSingle();
+    return data?.id || null;
+  }
+  // Attaches an existing operation to a loan: nature « Prêt », loan category, payment method kept or guessed.
+  async function attachEntry(loan: Loan, entry: Entry, method: string) {
+    const category = await loanCategory(entry);
     const { data, error } = await supabase
       .from('entries')
       .update({
         loan_id: loan.id,
         flow_type: 'loan',
         payment_method: method,
-        ...(category ? { category_id: category.id, subcategory_id: null } : {}),
+        ...(category ? { category_id: category, subcategory_id: null } : {}),
       })
       .eq('id', entry.id)
       .eq('household_id', householdId)
@@ -143,17 +142,19 @@ export default function LoansPage({
   // A manual loan entry doubling a real bank operation: keep the real one, attached, and remove the manual copy.
   async function replaceDuplicate(loan: Loan, manual: Entry, real: Entry) {
     if (
-      !window.confirm(
-        `Remplacer la saisie « ${manual.label} » du ${manual.date} par le vrai virement « ${real.label} » du ${real.date} ? La saisie manuelle sera supprimée et le virement rattaché au prêt : les ${money(real.amount)} ne compteront plus deux fois.`,
+      !confirmText(
+        `Remplacer la saisie « ${manual.label} » du ${shortDate(manual.date)} par le vrai virement « ${real.label} » du ${shortDate(real.date)} ? La saisie manuelle sera supprimée et le virement rattaché au prêt : les ${money(real.amount)} ne compteront plus deux fois.`,
       )
     )
       return;
-    await attachEntry(loan, real, real.paymentMethod || guessMethod(real.label));
-    const { error } = await supabase
-      .from('entries')
-      .delete()
-      .eq('id', manual.id)
-      .eq('household_id', householdId);
+    const { error } = await supabase.rpc('replace_loan_entry', {
+      p_household_id: householdId,
+      p_manual_id: manual.id,
+      p_real_id: real.id,
+      p_loan_id: loan.id,
+      p_payment_method: real.paymentMethod || guessMethod(real.label),
+      p_category_id: await loanCategory(real),
+    });
     if (error) throw Error(loanErrorMessage(error));
     await onChanged();
   }
@@ -196,7 +197,7 @@ export default function LoansPage({
     const detail = linked.length
       ? ` Ses ${plural(linked.length, 'opération liée', 'opérations liées')} seront ${imported ? `supprimées, sauf ${plural(imported, 'opération importée', 'opérations importées')} d’un relevé, qui ${imported > 1 ? 'repassent' : 'repasse'} « à vérifier »` : 'supprimées'}.`
       : '';
-    if (!window.confirm(`Supprimer le prêt « ${loan.borrower} » ?${detail} Cette action est définitive.`))
+    if (!confirmText(`Supprimer le prêt « ${loan.borrower} » ?${detail} Cette action est définitive.`))
       return;
     const { error } = await supabase.rpc('delete_household_loan', {
       p_household_id: householdId,
@@ -294,7 +295,7 @@ export default function LoansPage({
               setBusy(true);
               setError('');
               void create()
-                .catch((e) => setError(e.message))
+                .catch((e) => setError(errorMessage(e)))
                 .finally(() => setBusy(false));
             }}
           >
@@ -459,7 +460,7 @@ export default function LoansPage({
                     setBusy(true);
                     setError('');
                     void updateLoan()
-                      .catch((e) => setError(e.message))
+                      .catch((e) => setError(errorMessage(e)))
                       .finally(() => setBusy(false));
                   }}
                 >
@@ -516,7 +517,7 @@ export default function LoansPage({
                       setBusy(true);
                       setError('');
                       void removeLoan(p.loan)
-                        .catch((e) => setError(e.message))
+                        .catch((e) => setError(errorMessage(e)))
                         .finally(() => setBusy(false));
                     }}
                   >
@@ -532,7 +533,7 @@ export default function LoansPage({
                     setBusy(true);
                     setError('');
                     void linkEntry(p.loan)
-                      .catch((err) => setError(err.message))
+                      .catch((err) => setError(errorMessage(err)))
                       .finally(() => setBusy(false));
                   }}
                 >
@@ -590,7 +591,7 @@ export default function LoansPage({
                   setBusy(true);
                   setError('');
                   void fn()
-                    .catch((err) => setError(err.message))
+                    .catch((err) => setError(errorMessage(err)))
                     .finally(() => setBusy(false));
                 };
                 return (
@@ -599,15 +600,15 @@ export default function LoansPage({
                       {twin && (
                         <p className="loan-insight-warning">
                           La créance antérieure de {money(p.loan.opening_principal_cents)} a le même montant
-                          que le virement « {displayText(twin.label)} » du {twin.date}, déjà rattaché : la
-                          même somme est peut-être comptée deux fois.{' '}
+                          que le virement « {displayText(twin.label)} » du {shortDate(twin.date)}, déjà
+                          rattaché : la même somme est peut-être comptée deux fois.{' '}
                           <button
                             className="secondary"
                             disabled={busy}
                             onClick={() =>
                               run(async () => {
                                 if (
-                                  !window.confirm(
+                                  !confirmText(
                                     `Mettre la créance antérieure à 0 ? Le prêt ne comptera plus que les opérations rattachées.`,
                                   )
                                 )
@@ -629,8 +630,8 @@ export default function LoansPage({
                       {duplicates.map(({ manual, real }) => (
                         <p key={manual.id} className="loan-insight-warning">
                           Doublon probable : la saisie « {displayText(manual.label)} » de{' '}
-                          {money(manual.amount)} du {manual.date} correspond au virement «{' '}
-                          {displayText(real.label)} » du {real.date}, qui compte encore comme{' '}
+                          {money(manual.amount)} du {shortDate(manual.date)} correspond au virement «{' '}
+                          {displayText(real.label)} » du {shortDate(real.date)}, qui compte encore comme{' '}
                           {real.kind === 'expense' ? 'dépense' : 'revenu'}.{' '}
                           <button
                             className="secondary"
@@ -650,7 +651,8 @@ export default function LoansPage({
                             {loose.slice(0, 8).map((e) => (
                               <li key={e.id}>
                                 <span>
-                                  {e.date} · {displayText(e.label)} · {e.kind === 'expense' ? '−' : '+'}
+                                  {shortDate(e.date)} · {displayText(e.label)} ·{' '}
+                                  {e.kind === 'expense' ? '−' : '+'}
                                   {money(e.amount)}
                                 </span>
                                 <button
@@ -683,7 +685,7 @@ export default function LoansPage({
                   .map((e) => (
                     <button className="loan-entry" key={e.id} onClick={() => onEdit(e)}>
                       <span>
-                        {e.date} ·{' '}
+                        {shortDate(e.date)} ·{' '}
                         <b className={e.kind === 'income' ? 'loan-tag-in' : 'loan-tag-out'}>
                           {e.kind === 'income' ? 'Remboursement reçu' : 'Somme prêtée'}
                         </b>{' '}

@@ -1,3 +1,4 @@
+import { shortDate } from '../../lib/dates';
 import { appCurrency } from '../../lib/currency';
 import { displayText } from '../../lib/text';
 import type { Entry } from '../../hooks/household-data';
@@ -44,7 +45,8 @@ export default function FinancialInsights({ entries }: { entries: Entry[] }) {
       </div>
       {insights.anomalies.map((e) => (
         <p key={e.id}>
-          {e.date} · {displayText(e.label)} · {money(e.amount)} : à examiner, sans correction automatique.
+          {shortDate(e.date)} · {displayText(e.label)} · {money(e.amount)} : à examiner, sans correction
+          automatique.
         </p>
       ))}
     </section>

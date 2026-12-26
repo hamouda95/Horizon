@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import BudgetWorkspace from './BudgetWorkspace';
 import type { Entry } from '../../hooks/household-data';
-it('le budget restant compte aussi les sorties hors enveloppe, sans inventer un plafond pour les sorties non configurées', () => {
+it('le budget restant ne compare que les catégories qui ont une enveloppe, et montre le reste à part', () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-10-30T12:00:00Z'));
   try {
@@ -42,7 +42,7 @@ it('le budget restant compte aussi les sorties hors enveloppe, sans inventer un 
     expect(html).toContain('150,00');
     expect(html).toContain('50,00');
     expect(html).toContain('Budget restant');
-    expect(html).toMatch(/dont 50,00\s€ hors enveloppe/);
+    expect(html).toMatch(/50,00\s€ dépensés hors enveloppe/);
     expect(html).toContain('Non défini');
     expect(html).not.toContain('Réglages internes à ouvrir');
   } finally {

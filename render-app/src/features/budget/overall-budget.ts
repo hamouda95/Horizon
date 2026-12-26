@@ -10,3 +10,19 @@ export function overallBudget(
   if (planExpenseCents != null) return { cents: planExpenseCents, source: 'plan' };
   return { cents: null, source: null };
 }
+
+/** Spending to hold against that cap. Envelopes only cover their own categories: a rent without an envelope is shown
+ *  apart, it does not blow the budget of the groceries. */
+export function budgetedSpending(
+  source: OverallBudget['source'],
+  envelopes: { category_id: string }[],
+  byCategory: Map<string, number>,
+  expenseCents: number,
+) {
+  if (source !== 'envelopes') return { counted: expenseCents, outside: 0 };
+  const counted = [...new Set(envelopes.map((b) => b.category_id))].reduce(
+    (n, id) => n + (byCategory.get(id) || 0),
+    0,
+  );
+  return { counted, outside: expenseCents - counted };
+}

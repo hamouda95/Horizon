@@ -1,3 +1,5 @@
+import { shortDate } from '../../lib/dates';
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { appCurrency } from '../../lib/currency';
 import { useMemo, useState } from 'react';
@@ -81,7 +83,7 @@ export default function AiCategorizationPanel({
           : 'Aucune nouvelle catégorie à proposer : classez ces opérations à la main, Horizon apprendra de vos choix.',
       );
     } catch (e) {
-      setError((e as Error).message || 'Suggestions impossibles pour le moment.');
+      setError(errorMessage(e, 'Suggestions impossibles pour le moment.'));
     } finally {
       setBusy(false);
     }
@@ -141,7 +143,7 @@ export default function AiCategorizationPanel({
       );
       await onChanged();
     } catch (e) {
-      setError((e as Error).message || 'Application impossible.');
+      setError(errorMessage(e, 'Application impossible.'));
       await onChanged();
     } finally {
       setBusy(false);
@@ -164,7 +166,11 @@ export default function AiCategorizationPanel({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       <div className="selection-toolbar">
         <span>
           {candidates.length
@@ -212,69 +218,71 @@ export default function AiCategorizationPanel({
               Ignorer
             </button>
           </div>
-          <table className="module-table">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="sr-only">Sélection</span>
-                </th>
-                <th scope="col">Opération</th>
-                <th scope="col">Actuellement</th>
-                <th scope="col">Proposition</th>
-                <th scope="col">Source</th>
-                <th scope="col">Confiance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {suggestions.map((s) => {
-                const e = byId.get(s.entryId);
-                if (!e) return null;
-                return (
-                  <tr key={s.entryId}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={displayText(`Appliquer la proposition pour ${e.label}`)}
-                        checked={selected.has(s.entryId)}
-                        disabled={busy}
-                        onChange={(ev) =>
-                          setSelected((current) => {
-                            const next = new Set(current);
-                            ev.target.checked ? next.add(s.entryId) : next.delete(s.entryId);
-                            return next;
-                          })
-                        }
-                      />
-                    </td>
-                    <td>
-                      <b>{displayText(e.label)}</b>
-                      <br />
-                      <small>
-                        {e.date} · {e.kind === 'income' ? '+' : '−'}
-                        {money(e.amount)}
-                      </small>
-                    </td>
-                    <td>
-                      {displayText(e.category)}
-                      <br />
-                      <small>{flowTypeLabels[e.flowType as FlowType]}</small>
-                    </td>
-                    <td>
-                      {displayText(name(s.categoryId))}
-                      {s.subcategoryId ? ` / ${displayText(name(s.subcategoryId))}` : ''}
-                      <br />
-                      <small>
-                        {flowTypeLabels[s.flowType]}
-                        {s.reason ? ` · ${displayText(s.reason)}` : ''}
-                      </small>
-                    </td>
-                    <td>{sourceLabels[s.source]}</td>
-                    <td>{confidenceLabels[s.confidence]}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="module-table-scroll">
+            <table className="module-table">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="sr-only">Sélection</span>
+                  </th>
+                  <th scope="col">Opération</th>
+                  <th scope="col">Actuellement</th>
+                  <th scope="col">Proposition</th>
+                  <th scope="col">Source</th>
+                  <th scope="col">Confiance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {suggestions.map((s) => {
+                  const e = byId.get(s.entryId);
+                  if (!e) return null;
+                  return (
+                    <tr key={s.entryId}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={displayText(`Appliquer la proposition pour ${e.label}`)}
+                          checked={selected.has(s.entryId)}
+                          disabled={busy}
+                          onChange={(ev) =>
+                            setSelected((current) => {
+                              const next = new Set(current);
+                              ev.target.checked ? next.add(s.entryId) : next.delete(s.entryId);
+                              return next;
+                            })
+                          }
+                        />
+                      </td>
+                      <td>
+                        <b>{displayText(e.label)}</b>
+                        <br />
+                        <small>
+                          {shortDate(e.date)} · {e.kind === 'income' ? '+' : '−'}
+                          {money(e.amount)}
+                        </small>
+                      </td>
+                      <td>
+                        {displayText(e.category)}
+                        <br />
+                        <small>{flowTypeLabels[e.flowType as FlowType]}</small>
+                      </td>
+                      <td>
+                        {displayText(name(s.categoryId))}
+                        {s.subcategoryId ? ` / ${displayText(name(s.subcategoryId))}` : ''}
+                        <br />
+                        <small>
+                          {flowTypeLabels[s.flowType]}
+                          {s.reason ? ` · ${displayText(s.reason)}` : ''}
+                        </small>
+                      </td>
+                      <td>{sourceLabels[s.source]}</td>
+                      <td>{confidenceLabels[s.confidence]}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>

@@ -29,14 +29,14 @@ const indexed = classificationReference.map((rule) => ({
 export function referenceMatch(label: string, kind: 'income' | 'expense') {
   const normalized = normalizeReference(label),
     text = ' ' + normalized + ' ',
-    compact = normalized.replace(/ /g, '');
+    words = normalized.split(' ');
   let best: { rule: ReferenceRule; length: number } | null = null;
   for (const { rule, terms } of indexed) {
     if (rule.kind !== kind) continue;
     // Whole-word match, or a multi-word brand written without spaces ("UBEREATS", "AMAZONPAYMENTS").
     for (const term of terms)
       if (
-        (text.includes(term.spaced) || (term.glued && compact.includes(term.glued))) &&
+        (text.includes(term.spaced) || (term.glued && words.some((word) => word.startsWith(term.glued)))) &&
         (!best || term.length > best.length)
       )
         best = { rule, length: term.length };

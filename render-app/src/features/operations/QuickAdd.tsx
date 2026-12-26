@@ -41,12 +41,14 @@ export default function QuickAdd({ categories, suggest, onSave, onMore, onClose 
     e.preventDefault();
     setError('');
     const cents = parseEuroCents(amount.replace(/\s/g, '').replace(',', '.'));
-    if (cents === null || cents <= 0) return setError('Saisissez un montant supérieur à zéro.');
+    if (cents === null) return setError('Ce montant n’est pas lisible. Exemple : 12,50.');
+    if (cents <= 0) return setError('Saisissez un montant supérieur à zéro.');
     if (!category) return setError('Choisissez une catégorie.');
     setBusy(true);
     const ok = await onSave({ kind, label: label.trim(), amountCents: cents, date, category });
     setBusy(false);
     if (ok) onClose();
+    else setError('L’opération n’a pas été enregistrée. Vérifiez votre connexion, puis réessayez.');
   }
   return (
     <ModuleDrawer title="Ajout rapide" onClose={onClose}>
@@ -78,7 +80,7 @@ export default function QuickAdd({ categories, suggest, onSave, onMore, onClose 
         <label>
           Montant (€)
           <input
-            autoFocus
+            data-autofocus
             required
             inputMode="decimal"
             placeholder="0,00"

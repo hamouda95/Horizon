@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { displayText } from '../../lib/text';
 import { useState } from 'react';
 import { supabase } from '../../lib/client';
@@ -25,7 +26,7 @@ export default function EntryChangeHistory({ householdId }: { householdId: strin
       .eq('household_id', householdId)
       .order('changed_at', { ascending: false })
       .limit(50);
-    if (error) setError(error.message);
+    if (error) setError(errorMessage(error));
     else setRows(data || []);
     setBusy(false);
   }

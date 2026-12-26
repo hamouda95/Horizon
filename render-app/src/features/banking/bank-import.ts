@@ -21,6 +21,10 @@ export type CsvMapping = {
   category: string;
   parentCategory: string;
   balance: string;
+  /** Colonnes facultatives : état de l'opération, frais en plus du montant, sens débit ou crédit. */
+  state?: string;
+  fee?: string;
+  direction?: string;
 };
 export type StatementTransaction = {
   rowNumber: number;
@@ -32,7 +36,10 @@ export type StatementTransaction = {
   parentCategoryHint?: string;
   amountCents: number;
   currency: string;
+  /** Identifiant garanti unique par la banque (FITID, AcctSvcrRef), jamais une simple référence. */
   externalId: string | null;
+  /** Référence affichée par la banque, qui peut se répéter. */
+  reference?: string | null;
   fingerprint: string;
   possibleDuplicate?: boolean;
   balanceCents?: number;
@@ -47,6 +54,8 @@ export type StatementPreview = {
   mapping: CsvMapping;
   transactions: StatementTransaction[];
   hasHeaders?: boolean;
+  /** Numéro de la première ligne d'opérations : les choix de l'aperçu sont rangés par numéro de ligne. */
+  firstRowNumber?: number;
 };
 export type BalanceReconciliation = {
   checkedIntervals: number;
@@ -101,14 +110,18 @@ export function inferStatementFlowType(row: StatementTransaction, accountType?: 
     return 'transfer';
   // A bank named "Caisse d'Épargne" is not a savings movement: its name is removed before looking for savings words.
   const withoutBankNames = text.replace(/\bcaisses? d ?epargne\b|\bcaisse epargne\b/g, ' ');
-  if (/livret|epargne|compte epargne/.test(withoutBankNames)) return 'savings';
+  if (/\blivrets?\b|\bepargne\b/.test(withoutBankNames)) return 'savings';
   // A refund is money coming back: a debited "remboursement prêt" is a loan instalment, not a refund.
   if (
     row.amountCents > 0 &&
-    /remboursement|rembourse|refund|\bavoir\b|cpam|securite sociale|complementaire sante/.test(text)
+    /\bremb(?:ours\w*|t)?\b|refund|\bavoir\b|cpam|securite sociale|complementaire sante/.test(text)
   )
     return 'refund';
-  if (/salaire|payroll|paie|virement employeur|remuneration|loyer|revenu locatif|rent/.test(text))
+  if (
+    /\bsalaires?\b|payroll|\bpaie\b|virement employeur|remuneration|\bloyers?\b|revenu locatif|\brent\b/.test(
+      text,
+    )
+  )
     return 'standard';
   // A transfer sent without a beneficiary name may be rent, a gift or money moved to another account: ask.
   if (
@@ -141,6 +154,25 @@ const emptyMapping: CsvMapping = {
   parentCategory: '',
   balance: '',
 };
+/** Column whose title is one of these words, or '' : they refine an operation and are not offered in the column picker. */
+const extraColumn = (headers: string[], words: RegExp) => {
+  const index = headers.findIndex((header) => words.test(normalize(header)));
+  return index < 0 ? '' : String(index);
+};
+const extraColumns = (headers: string[]) => ({
+  state: extraColumn(headers, /^(state|status|statut|etat)$/),
+  // A « net » amount already includes the fee.
+  fee: headers.some((header) => /^(net|montant net|net amount)$/.test(normalize(header)))
+    ? ''
+    : extraColumn(headers, /^(fee|fees|frais|commission)$/),
+  direction: extraColumn(headers, /^(sens|direction|debit credit|credit debit|d c|dc|type mouvement)$/),
+});
+/** A balance or a total printed among the operations. « SOLDE TOUT COMPTE » is a real payment. */
+const isSummaryLine = (label: string) =>
+  /^(?:(?:ancien|nouveau) solde\b|solde(?:$| (?:crediteur|debiteur|precedent|initial|final|comptable|au|en)\b)|total (?:(?:des|du) )?(?:operations|mouvements|debits?|credits?|general|mois|releve|periode)(?: \d.*| eur| euros| du mois| de la periode)?$)/.test(
+    normalize(label),
+  );
+const maxLabel = 240;
 const normalize = (value: string) =>
   value
     .normalize('NFD')
@@ -153,6 +185,40 @@ const normalizeHeader = (value: string) =>
     .replace(/\b(?:de|d|l|le|la|les|du|des)\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+/** Cells of a delimited text. A quote only opens a quoted cell at its very beginning: « ECRAN 24" » stays a label. */
+function splitCsv(source: string, delimiter: string): string[][] {
+  const records: string[][] = [];
+  let row: string[] = [],
+    cell = '',
+    quoted = false;
+  const endRow = () => {
+    row.push(cell);
+    if (row.some((value) => value.trim())) records.push(row);
+    row = [];
+    cell = '';
+  };
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (quoted) {
+      if (char !== '"') cell += char;
+      else if (source[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = false;
+    } else if (char === '"' && !cell.trim()) {
+      cell = '';
+      quoted = true;
+    } else if (char === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[i + 1] === '\n') i++;
+      endRow();
+    } else cell += char;
+  }
+  endRow();
+  return records;
+}
 function parseCsv(text: string): {
   headers: string[];
   records: string[][];
@@ -161,41 +227,26 @@ function parseCsv(text: string): {
   hasHeaders: boolean;
 } {
   const source = text.replace(/^\uFEFF/, '');
-  const lines = source.split(/\r?\n/).filter((line) => line.trim());
-  const candidates = [',', ';', '\t', '|'];
-  const delimiter =
-    candidates
-      .map((char) => ({
-        char,
-        count: lines
-          .slice(0, 12)
-          .reduce((total, line) => total + [...line].filter((c) => c === char).length, 0),
-      }))
-      .sort((a, b) => b.count - a.count)[0]?.char || ',';
-  const records: string[][] = [];
-  let row: string[] = [],
-    cell = '',
-    quoted = false;
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-    if (char === '"') {
-      if (quoted && source[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if (char === delimiter && !quoted) {
-      row.push(cell);
-      cell = '';
-    } else if ((char === '\n' || char === '\r') && !quoted) {
-      if (char === '\r' && source[i + 1] === '\n') i++;
-      row.push(cell);
-      if (row.some((value) => value.trim())) records.push(row);
-      row = [];
-      cell = '';
-    } else cell += char;
-  }
-  row.push(cell);
-  if (row.some((value) => value.trim())) records.push(row);
+  // The right separator reads the titles and gives every row the same width; commas inside labels do neither.
+  const { delimiter, records } = [';', '\t', '|', ',']
+    .map((delimiter) => {
+      const records = splitCsv(source, delimiter),
+        sample = records.slice(0, 40),
+        widths = new Map<number, number>();
+      for (const row of sample) if (row.length > 1) widths.set(row.length, (widths.get(row.length) || 0) + 1);
+      return {
+        delimiter,
+        records,
+        titles: Math.max(0, ...records.slice(0, 15).map(headerScore)),
+        steady: sample.length ? Math.max(0, ...widths.values()) / sample.length : 0,
+      };
+    })
+    .reduce((best, x) =>
+      Math.min(x.titles, 3) > Math.min(best.titles, 3) ||
+      (Math.min(x.titles, 3) === Math.min(best.titles, 3) && x.steady > best.steady)
+        ? x
+        : best,
+    );
   let headerRow = 0;
   let bestScore = 0;
   for (let index = 0; index < Math.min(records.length, 15); index++) {
@@ -282,6 +333,7 @@ function mapHeaders(headers: string[], records?: string[][]): CsvMapping {
     category: find([/^(categorie|category|sous categorie|subcategory)$/]),
     parentCategory: find([/^(categorie parente|parent category|categorie principale|main category)$/]),
     balance: findLast([/^(solde|balance|balance eur|solde compte|solde apres operation)$/]),
+    ...extraColumns(headers),
   };
   fillFromHeaderMeaning(mapping, headers, records);
   const balanceColumns = tokens
@@ -303,14 +355,15 @@ function parseDate(value: string): string | null {
       return date.toISOString().slice(0, 10);
     }
   }
-  const iso = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  const iso =
+    raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/) || raw.match(/^((?:19|20)\d{2})(\d{2})(\d{2})$/);
   let year: number, month: number, day: number;
   if (iso) {
     year = Number(iso[1]);
     month = Number(iso[2]);
     day = Number(iso[3]);
   } else {
-    const match = raw.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})/);
+    const match = raw.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-'](\d{4}|\d{2})/);
     if (!match) return null;
     day = Number(match[1]);
     month = Number(match[2]);
@@ -319,6 +372,16 @@ function parseDate(value: string): string | null {
   }
   if (!year || month < 1 || month > 12 || day < 1 || day > new Date(year, month, 0).getDate()) return null;
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+/** Amount of a format whose decimal mark is known (OFX, CAMT, QIF): "-45.0000" is 45, never 450 000. */
+function parsePlainMoney(value: string): number | null {
+  const raw = value.trim().replace(/[\s\u00a0\u202f]/g, '');
+  if (/^[+-]?\d*[.,]\d*$/.test(raw) && !/,\d{3}$/.test(raw)) {
+    const amount = Number(raw.replace(',', '.'));
+    if (/\d/.test(raw) && Number.isFinite(amount) && Math.abs(amount) <= 100000000000)
+      return Math.sign(amount) * Math.round(Math.abs(amount) * 100);
+  }
+  return parseMoney(value);
 }
 function parseMoney(value: string): number | null {
   let raw = value
@@ -330,8 +393,10 @@ function parseMoney(value: string): number | null {
     const value = Number(raw);
     return Number.isFinite(value) && Math.abs(value) <= 100000000000 ? Math.round(value * 100) : null;
   }
-  const negative = /^\(.*\)$/.test(raw);
-  raw = raw.replace(/[()]/g, '').replace(/−/g, '-');
+  raw = raw.replace(/−/g, '-');
+  // Parentheses or a trailing minus also mean a debit.
+  const negative = /^\(.*\)$/.test(raw) || /^\d.*-$/.test(raw);
+  raw = raw.replace(/[()]/g, '').replace(/-$/, '');
   const sign = negative ? -1 : raw.startsWith('-') ? -1 : 1;
   raw = raw.replace(/^[+-]/, '');
   const lastComma = raw.lastIndexOf(','),
@@ -341,13 +406,14 @@ function parseMoney(value: string): number | null {
   else if (lastComma >= 0 || lastDot >= 0) {
     const separator = lastComma >= 0 ? ',' : '.';
     const digits = raw.length - raw.lastIndexOf(separator) - 1;
-    if (digits === 1 || digits === 2) decimal = separator;
+    // Three digits after a lone separator are thousands; any other count is a decimal part.
+    if (digits !== 3 && raw.indexOf(separator) === raw.lastIndexOf(separator)) decimal = separator;
   }
   if (decimal) {
     const split = raw.lastIndexOf(decimal);
     raw = raw.slice(0, split).replace(/[.,]/g, '') + '.' + raw.slice(split + 1).replace(/[.,]/g, '');
   } else raw = raw.replace(/[.,]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
+  if (!/^\d+(\.\d*)?$/.test(raw)) return null;
   const amount = Number(raw);
   if (!Number.isFinite(amount) || amount > 100000000000) return null;
   return sign * Math.round(amount * 100);
@@ -367,12 +433,12 @@ export function parseTabularTransactions(
   defaultCurrency = appCurrency(),
   firstRowNumber = 2,
 ): StatementTransaction[] {
-  const col = (row: string[], key: string) => (key === '' ? '' : row[Number(key)] || '');
+  const col = (row: string[], key: string | undefined) => (!key ? '' : row[Number(key)] || '');
   const seen = new Map<string, number>();
-  return records.map((row, index) => {
+  return records.flatMap((row, index) => {
     const date = parseDate(col(row, mapping.date)),
       valueDate = parseDate(col(row, mapping.valueDate));
-    const label = col(row, mapping.label).trim();
+    const label = col(row, mapping.label).trim().slice(0, maxLabel).trim();
     const suggestedLabel = col(row, mapping.suggestedLabel).trim();
     const categoryHint = col(row, mapping.category).trim();
     const parentCategoryHint = col(row, mapping.parentCategory).trim();
@@ -383,27 +449,38 @@ export function parseTabularTransactions(
         credit = parseMoney(col(row, mapping.credit)) || 0;
       amount = Math.abs(credit) - Math.abs(debit);
     }
+    // A separate column may carry the sign of positive amounts.
+    if (amount !== null && amount > 0 && /^(d|db|dbit|debit)$/.test(normalize(col(row, mapping.direction))))
+      amount = -amount;
+    const state = normalize(col(row, mapping.state));
+    const fee = mapping.amount ? Math.abs(parseMoney(col(row, mapping.fee)) || 0) : 0;
     const currency = (col(row, mapping.currency).match(/[A-Za-z]{3}/)?.[0] || defaultCurrency).toUpperCase();
-    const externalId = col(row, mapping.reference).trim() || null;
+    const reference = col(row, mapping.reference).trim() || null;
     const balance = mapping.balance ? parseMoney(col(row, mapping.balance)) : null;
     const error = !date
       ? 'Date illisible'
       : !label
         ? 'Libellé manquant'
-        : amount === null
-          ? 'Montant illisible'
-          : amount === 0
-            ? 'Montant nul'
-            : !/^[A-Z]{3}$/.test(currency)
-              ? 'Devise illisible'
-              : undefined;
+        : isSummaryLine(label)
+          ? 'Ligne de solde ou de total'
+          : /^(reverted|declined|failed|cancel?led|annulee?|refusee?|rejetee?|echouee?)$/.test(state)
+            ? 'Opération annulée'
+            : /^(pending|en attente|en cours)$/.test(state)
+              ? 'Opération encore en attente'
+              : amount === null
+                ? 'Montant illisible'
+                : amount === 0
+                  ? 'Montant nul'
+                  : !/^[A-Z]{3}$/.test(currency)
+                    ? 'Devise illisible'
+                    : undefined;
     const transactionDate = date || '',
       base =
         date && amount !== null ? transactionFingerprint(date, amount, currency, label) : `invalid:${index}`,
       occurrence = (seen.get(base) || 0) + 1;
     seen.set(base, occurrence);
     const fingerprint = `${base}|occurrence:${occurrence}`;
-    return {
+    const operation: StatementTransaction = {
       rowNumber: index + firstRowNumber,
       transactionDate,
       valueDate,
@@ -413,13 +490,61 @@ export function parseTabularTransactions(
       parentCategoryHint,
       amountCents: amount || 0,
       currency,
-      externalId,
+      externalId: null,
+      reference,
       fingerprint,
       possibleDuplicate: occurrence > 1,
       ...(balance !== null ? { balanceCents: balance, balanceDate: transactionDate || undefined } : {}),
       error,
     };
+    if (!fee || error) return [operation];
+    // The bank takes its fee on top of the amount: it is a spending of its own.
+    const feeLabel = `Frais · ${label}`.slice(0, maxLabel),
+      feeBase = transactionFingerprint(transactionDate, -fee, currency, feeLabel),
+      feeOccurrence = (seen.get(feeBase) || 0) + 1;
+    seen.set(feeBase, feeOccurrence);
+    return [
+      operation,
+      {
+        rowNumber: index + firstRowNumber + 0.5,
+        transactionDate,
+        valueDate,
+        label: feeLabel,
+        suggestedLabel: '',
+        categoryHint: 'Frais bancaires',
+        parentCategoryHint: '',
+        amountCents: -fee,
+        currency,
+        externalId: null,
+        fingerprint: `${feeBase}|occurrence:${feeOccurrence}`,
+        possibleDuplicate: feeOccurrence > 1,
+      },
+    ];
   });
+}
+/** Closing balance of each day when every line carries its running balance, whichever way the file is sorted; empty when
+ *  the balances do not follow the amounts. */
+function chainedClosings(transactions: StatementTransaction[]): Map<string, number> {
+  const rows = transactions.filter(
+    (row) => !row.error && row.balanceCents !== undefined && row.transactionDate,
+  );
+  if (rows.length < 2 || rows.length < transactions.filter((row) => !row.error).length) return new Map();
+  const follows = (older: StatementTransaction, newer: StatementTransaction) =>
+    older.balanceCents! + newer.amountCents === newer.balanceCents;
+  let oldestFirst = 0,
+    newestFirst = 0;
+  for (let i = 1; i < rows.length; i++) {
+    if (follows(rows[i - 1], rows[i])) oldestFirst++;
+    if (follows(rows[i], rows[i - 1])) newestFirst++;
+  }
+  if (Math.max(oldestFirst, newestFirst) < rows.length - 1) return new Map();
+  // Amounts that cancel out follow both ways: only the dates can tell, and on a single day nothing can.
+  const first = rows[0].transactionDate,
+    last = rows[rows.length - 1].transactionDate;
+  if (oldestFirst === newestFirst && first === last) return new Map();
+  const ascending = oldestFirst === newestFirst ? first < last : oldestFirst > newestFirst,
+    ordered = ascending ? rows : [...rows].reverse();
+  return new Map(ordered.map((row) => [row.transactionDate, row.balanceCents!]));
 }
 export function reconcileStatementBalances(
   transactions: StatementTransaction[],
@@ -437,6 +562,8 @@ export function reconcileStatementBalances(
     }
   }
   if (!snapshots.size) return null;
+  // Several balances a day are normal when the bank prints one per line: the chain of lines gives the closing one.
+  for (const [date, cents] of chainedClosings(transactions)) snapshots.set(date, new Set([cents]));
   const dates = [...snapshots.keys()].sort(),
     selected = new Map<string, number>(),
     mismatches: BalanceReconciliation['mismatches'] = [],
@@ -577,6 +704,7 @@ function csvRows(text: string) {
             : profiled[key]),
     ]),
   ) as CsvMapping;
+  Object.assign(inferred, extraColumns(hasHeaders ? parsed.headers : []));
   const headers = hasHeaders
     ? parsed.headers
     : syntheticHeaders(Math.max(...parsed.records.slice(0, 20).map((row) => row.length), 0), inferred);
@@ -744,7 +872,7 @@ function xlsxRecords(bytes: Uint8Array) {
       column = Math.max(0, column - 1);
       const type = cell.getAttribute('t');
       const value = cell.getElementsByTagNameNS('*', 'v')[0]?.textContent || '';
-      let decoded = value;
+      let decoded = !type || type === 'n' ? excelNumber(value) : value;
       if (type === 's') decoded = sharedStrings[Number(value)] || '';
       else if (type === 'inlineStr')
         decoded = [...cell.getElementsByTagNameNS('*', 't')].map((text) => text.textContent || '').join('');
@@ -754,6 +882,9 @@ function xlsxRecords(bytes: Uint8Array) {
   }
   return matrix;
 }
+/** Excel stores -35.20 as -35.200000000000003. */
+export const excelNumber = (value: string) =>
+  /^-?\d+\.\d{3,}$/.test(value) ? Number(value).toFixed(2) : value;
 export function parseXlsxStatement(
   buffer: ArrayBuffer | Uint8Array,
   defaultCurrency = appCurrency(),
@@ -787,6 +918,7 @@ export function parseXlsxStatement(
             : inferred[key]),
     ]),
   ) as CsvMapping;
+  Object.assign(initialMapping, extraColumns(hasHeaders ? matrix[headerIndex] : []));
   const mapping = detectRunningBalance(
     records,
     hasHeaders
@@ -807,6 +939,7 @@ export function parseXlsxStatement(
       hasHeaders ? headerIndex + 2 : 1,
     ),
     hasHeaders,
+    firstRowNumber: hasHeaders ? headerIndex + 2 : 1,
   };
 }
 function parseDateOfx(value: string): string | null {
@@ -827,29 +960,50 @@ function xmlBlocks(source: string, tag: string): string[] {
   );
   return [...source.matchAll(pattern)].map((match) => match[0]);
 }
-function xmlText(source: string, tag: string): string {
-  const value = xmlBlock(source, tag)
+/** Text of an XML or OFX value: CDATA unwrapped, tags removed, entities decoded. */
+function decodeXml(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, text: string) =>
+      text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+    )
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#x([\da-f]{1,6});/gi, (_, n) => codePoint(parseInt(n, 16)))
+    .replace(/&#(\d{1,7});/g, (_, n) => codePoint(Number(n)))
+    .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim();
-  return value;
+}
+const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
+const xmlText = (source: string, tag: string) => decodeXml(xmlBlock(source, tag));
+/** Several accounts in one file cannot go to one account of the household. */
+function refuseSeveralAccounts(ids: string[]) {
+  const count = new Set(ids.map((id) => id.trim()).filter(Boolean)).size;
+  if (count > 1)
+    throw Error(
+      `Ce fichier contient ${count} comptes. Exportez un relevé par compte, puis importez-les un par un.`,
+    );
 }
 function parseCamtStatement(text: string, defaultCurrency = appCurrency()): StatementPreview {
   if (!/<(?:[\w.-]+:)?(?:BkToCstmrStmt|Stmt)\b/i.test(text) || !/<(?:[\w.-]+:)?Ntry\b/i.test(text))
     throw Error('XML bancaire non reconnu. Choisissez un export CSV, OFX ou CAMT.053.');
+  refuseSeveralAccounts(
+    xmlBlocks(text, 'Stmt').map((statement) => {
+      const account = xmlBlock(statement.split(/<(?:[\w.-]+:)?Ntry\b/i)[0], 'Acct');
+      return xmlText(account, 'IBAN') || xmlText(account, 'Id');
+    }),
+  );
   const entries = xmlBlocks(text, 'Ntry'),
     seen = new Map<string, number>();
   const transactions: StatementTransaction[] = entries.map((entry, index) => {
-    const amountBlock = xmlBlock(entry, 'Amt'),
-      amount = parseMoney(xmlText(amountBlock, 'Amt') || amountBlock.replace(/<[^>]+>/g, ' ').trim());
-    const currency = amountBlock.match(/\bCcy=["']([^"']+)["']/i)?.[1] || defaultCurrency;
+    // The currency is an attribute of the opening tag.
+    const amountBlock = xmlBlocks(entry, 'Amt')[0] || '',
+      amount = parsePlainMoney(decodeXml(amountBlock));
+    const currency = amountBlock.match(/^<[^>]*\bCcy=["']([^"']+)["']/i)?.[1] || defaultCurrency;
     const direction = xmlText(entry, 'CdtDbtInd').toUpperCase();
     const amountCents = amount === null ? 0 : Math.abs(amount) * (direction === 'DBIT' ? -1 : 1);
     const booking = xmlBlock(entry, 'BookgDt'),
@@ -860,19 +1014,21 @@ function parseCamtStatement(text: string, defaultCurrency = appCurrency()): Stat
     const valueDateValue = xmlText(value, 'Dt') || xmlText(value, 'DtTm');
     const valueDate = parseDate(valueDateValue) || parseDateOfx(valueDateValue);
     const details = xmlBlock(entry, 'NtryDtls') || entry;
-    const remittance = xmlBlocks(details, 'Ustrd')
-      .map((block) => block.replace(/<[^>]+>/g, ' ').trim())
-      .filter(Boolean);
-    const relatedName =
-      xmlBlocks(details, 'RltdPties')
-        .map((block) => xmlText(block, 'Nm'))
-        .find(Boolean) || '';
-    const label =
+    const remittance = xmlBlocks(details, 'Ustrd').map(decodeXml).filter(Boolean);
+    // The other side of the operation: the creditor of a debit, the debtor of a credit.
+    const parties = xmlBlock(details, 'RltdPties'),
+      relatedName =
+        xmlText(xmlBlock(parties, direction === 'DBIT' ? 'Cdtr' : 'Dbtr'), 'Nm') || xmlText(parties, 'Nm');
+    const label = (
       xmlText(entry, 'AddtlNtryInf') ||
       remittance.join(' · ') ||
       xmlText(entry, 'NtryRef') ||
-      'Opération bancaire';
-    const externalId = xmlText(entry, 'AcctSvcrRef') || xmlText(entry, 'NtryRef') || null;
+      'Opération bancaire'
+    ).slice(0, maxLabel);
+    // NtryRef often restarts at 1 in each statement: only the bank's own reference identifies an operation.
+    const serviceReference = xmlText(entry, 'AcctSvcrRef'),
+      externalId = /^(?:nonref|notprovided)?$/i.test(serviceReference) ? null : serviceReference,
+      reference = xmlText(entry, 'NtryRef') || null;
     const error = !date
       ? 'Date illisible'
       : amount === null
@@ -896,6 +1052,7 @@ function parseCamtStatement(text: string, defaultCurrency = appCurrency()): Stat
       amountCents,
       currency: currency.toUpperCase(),
       externalId,
+      reference,
       fingerprint: `${base}|occurrence:${occurrence}`,
       possibleDuplicate: occurrence > 1,
       error,
@@ -906,21 +1063,19 @@ function parseCamtStatement(text: string, defaultCurrency = appCurrency()): Stat
     .map((block) => ({
       block,
       type: xmlText(block, 'Cd'),
-      amountBlock: xmlBlock(block, 'Amt'),
+      amountBlock: xmlBlocks(block, 'Amt')[0] || '',
       dateSource: xmlBlock(block, 'Dt'),
     }))
     .filter((balance) => balance.type === 'CLBD' || balance.type === 'OPBD')
     .map((balance) => {
-      const amount = parseMoney(
-        xmlText(balance.amountBlock, 'Amt') || balance.amountBlock.replace(/<[^>]+>/g, ' ').trim(),
-      );
+      const amount = parsePlainMoney(decodeXml(balance.amountBlock));
       const dateValue = xmlText(balance.block, 'Dt') || xmlText(balance.block, 'DtTm');
       return {
         type: balance.type,
         amount,
         date: parseDate(dateValue) || parseDateOfx(dateValue),
         direction: xmlText(balance.block, 'CdtDbtInd').toUpperCase(),
-        currency: balance.amountBlock.match(/\bCcy=["']([^"']+)["']/i)?.[1] || defaultCurrency,
+        currency: balance.amountBlock.match(/^<[^>]*\bCcy=["']([^"']+)["']/i)?.[1] || defaultCurrency,
       };
     })
     .filter(
@@ -951,17 +1106,24 @@ export function parseDelimitedStatement(
   if (extension === 'ofx' || extension === 'qfx' || /<OFX|<STMTTRN/i.test(text)) {
     const rows = [...text.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>|<\/BANKTRANLIST|<\/OFX|$)/gi)],
       seen = new Map<string, number>();
+    refuseSeveralAccounts(
+      [...text.matchAll(/<(?:BANK|CC|INV)ACCTFROM>[\s\S]*?<ACCTID>([^<\r\n]+)/gi)].map((match) => match[1]),
+    );
     const balanceRaw = text.match(/<LEDGERBAL>[\s\S]*?<BALAMT>([^<\r\n]+)/i)?.[1] || '',
-      balance = parseMoney(balanceRaw),
+      balance = parsePlainMoney(balanceRaw),
+      currency = (text.match(/<CURDEF>\s*([A-Za-z]{3})/i)?.[1] || defaultCurrency).toUpperCase(),
       balanceDateRaw = text.match(/<LEDGERBAL>[\s\S]*?<DTASOF>(\d{8})/i)?.[1] || '',
       balanceDate = balanceDateRaw ? parseDateOfx(balanceDateRaw) || undefined : undefined;
     const transactions = rows.map((match, index) => {
       const body = match[1];
-      const field = (name: string) => body.match(new RegExp(`<${name}>([^<\\r\\n]+)`, 'i'))?.[1].trim() || '';
+      const field = (name: string) =>
+        decodeXml(
+          body.match(new RegExp(`<${name}>\\s*(<!\\[CDATA\\[[\\s\\S]*?\\]\\]>|[^<\\r\\n]+)`, 'i'))?.[1] || '',
+        );
       const date = parseDateOfx(field('DTPOSTED'));
-      const label = field('NAME') || field('MEMO');
+      const label = (field('NAME') || field('MEMO')).slice(0, maxLabel).trim();
       const suggestedLabel = field('MEMO');
-      const amount = parseMoney(field('TRNAMT'));
+      const amount = parsePlainMoney(field('TRNAMT'));
       const externalId = field('FITID') || null;
       const error = !date
         ? 'Date illisible'
@@ -974,9 +1136,7 @@ export function parseDelimitedStatement(
               : undefined;
       const transactionDate = date || '';
       const base =
-        date && amount !== null
-          ? transactionFingerprint(date, amount, defaultCurrency, label)
-          : `invalid:${index}`;
+        date && amount !== null ? transactionFingerprint(date, amount, currency, label) : `invalid:${index}`;
       const occurrence = (seen.get(base) || 0) + 1;
       seen.set(base, occurrence);
       return {
@@ -986,7 +1146,7 @@ export function parseDelimitedStatement(
         label,
         suggestedLabel,
         amountCents: amount || 0,
-        currency: defaultCurrency.toUpperCase(),
+        currency,
         externalId,
         fingerprint: `${base}|occurrence:${occurrence}`,
         possibleDuplicate: occurrence > 1,
@@ -1003,9 +1163,8 @@ export function parseDelimitedStatement(
     const flush = () => {
       if (!Object.keys(record).length) return;
       const date = parseDate(record.D || ''),
-        amount = parseMoney(record.T || ''),
-        label = record.P || record.M || record.L || '',
-        externalId = record.N || null;
+        amount = parsePlainMoney(record.T || ''),
+        label = (record.P || record.M || record.L || '').slice(0, maxLabel).trim();
       const categoryPath = (record.L || '')
         .split(':')
         .map((value) => value.trim())
@@ -1033,11 +1192,15 @@ export function parseDelimitedStatement(
         transactionDate,
         valueDate: null,
         label,
+        // Le mémo porte souvent le vrai payeur d'un « VIR SEPA RECU ».
+        suggestedLabel: record.P && record.M !== record.P ? (record.M || '').trim() : '',
         categoryHint,
         parentCategoryHint,
         amountCents: amount || 0,
         currency: defaultCurrency.toUpperCase(),
-        externalId,
+        externalId: null,
+        // A cheque number or a type such as « NCB », which many operations share.
+        reference: record.N || null,
         fingerprint: `${base}|occurrence:${occurrence}`,
         possibleDuplicate: occurrence > 1,
         error,
@@ -1055,14 +1218,16 @@ export function parseDelimitedStatement(
     flush();
     return { format: 'qif', headers: [], records: [], mapping: emptyMapping, transactions };
   }
-  const { headers, records, mapping, hasHeaders } = csvRows(text);
+  const { headers, records, mapping, hasHeaders, headerRow } = csvRows(text),
+    firstRowNumber = hasHeaders ? headerRow + 2 : 1;
   return {
     format: 'csv',
     headers,
     records,
     mapping,
-    transactions: parseTabularTransactions(records, mapping, defaultCurrency, hasHeaders ? 2 : 1),
+    transactions: parseTabularTransactions(records, mapping, defaultCurrency, firstRowNumber),
     hasHeaders,
+    firstRowNumber,
   };
 }
 

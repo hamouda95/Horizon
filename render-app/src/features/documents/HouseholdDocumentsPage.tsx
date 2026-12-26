@@ -1,3 +1,5 @@
+import { confirmText } from '../../lib/confirm';
+import { errorMessage } from '../../lib/errors';
 import InfoTip from '../../components/InfoTip';
 import { displayText } from '../../lib/text';
 import { appLocale } from '../../lib/locale';
@@ -70,7 +72,7 @@ export default function HouseholdDocumentsPage({
       });
       setRows(data.sort((a, b) => b.created_at.localeCompare(a.created_at)));
     } catch (e) {
-      setError((e as Error).message || 'Impossible de charger les documents.');
+      setError(errorMessage(e, 'Impossible de charger les documents.'));
     } finally {
       setLoading(false);
     }
@@ -125,7 +127,7 @@ export default function HouseholdDocumentsPage({
       setNotice('Document ajouté au coffre du foyer.');
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Impossible d’ajouter le document.');
+      setError(errorMessage(e, 'Impossible d’ajouter le document.'));
     } finally {
       setBusy(false);
     }
@@ -147,13 +149,13 @@ export default function HouseholdDocumentsPage({
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
-      setError((e as Error).message || 'Impossible de télécharger ce document.');
+      setError(errorMessage(e, 'Impossible de télécharger ce document.'));
     } finally {
       setBusy(false);
     }
   }
   async function remove(row: DocumentRow) {
-    if (!window.confirm(`Supprimer « ${row.file_name} » du coffre du foyer ?`)) return;
+    if (!confirmText(`Supprimer « ${row.file_name} » du coffre du foyer ?`)) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -167,7 +169,7 @@ export default function HouseholdDocumentsPage({
       setNotice('Document supprimé.');
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Impossible de supprimer ce document.');
+      setError(errorMessage(e, 'Impossible de supprimer ce document.'));
     } finally {
       setBusy(false);
     }

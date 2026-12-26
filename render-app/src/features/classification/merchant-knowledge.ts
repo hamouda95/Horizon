@@ -62,21 +62,46 @@ export const labelSeparator = ' · ';
 export const counterpartyPart = (label: string) => label.split(labelSeparator)[0];
 
 export function normalizeMerchant(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter((token) => token && !ignored.has(token) && !/^\d+$/.test(token))
-    .join(' ');
+  return (
+    value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      // Numbers, references and masked card numbers (X1234, 4974XXXX0000) change from one operation to the next.
+      .filter(
+        (token) => token && !ignored.has(token) && !/^(?:x+\d{2,}|\d+x+\d*|\d+)$|(?:\D*\d){6}/.test(token),
+      )
+      .join(' ')
+  );
 }
 
 // Bank wording and payment intermediaries say how money moved, not who received it. A key made only of
 // these words ("facture", "paypal", "inst emis") would match unrelated operations, so it is never learned or applied.
 const genericTokens = new Set([
   'facture',
+  'remboursement',
+  'paiemen',
+  'cheque',
+  'cheques',
+  'chq',
+  'en',
+  'votre',
+  'faveur',
+  'europeen',
+  'logitel',
+  'pour',
+  'psc',
+  'permanent',
+  'web',
+  'ech',
+  'echeance',
+  'numero',
+  'id',
+  'motif',
+  'ref',
   'cpte',
   'cpt',
   'inst',
@@ -108,8 +133,14 @@ const genericTokens = new Set([
   'cie',
   'et',
 ]);
+/** Articles et civilités : utiles dans un nom, mais jamais suffisants pour le reconnaître. */
+const fillers = new Set(
+  'le la les l un une au aux chez m mr mme mlle monsieur madame mademoiselle abonnement'.split(' '),
+);
 export function isGenericMerchantKey(key: string): boolean {
   const tokens = key.split(' ').filter(Boolean);
+  // « H&M » : une enseigne écrite en deux lettres.
+  if (tokens.length === 2 && tokens.every((token) => /^[b-z]$/.test(token))) return false;
   return tokens.every((token) => genericTokens.has(token) || token.length < 2);
 }
 /** True when a bank label names no counterparty: "Facture Carte", "Virement sepa inst Emis", "Prélèvement sepa". */
@@ -117,8 +148,26 @@ export function hasNoCounterparty(label: string): boolean {
   return isGenericMerchantKey(normalizeMerchant(counterpartyPart(label)));
 }
 
+// Un libellé change de mois en mois (« Salaire novembre ») : le nom du mois ne fait pas partie du payeur.
+const monthWords = new Set(
+  'janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre'.split(' '),
+);
+
+/** Le libellé sans les mots de banque, articles et civilités qui précèdent le nom. */
+const withoutLead = (tokens: string[]) => {
+  const start = tokens.findIndex(
+    (token) => !genericTokens.has(token) && !fillers.has(token) && !monthWords.has(token),
+  );
+  return start < 0 ? [] : tokens.slice(start);
+};
+/** Expression présente mot pour mot. Un nom très court (« free », « bp ») doit ouvrir le libellé : « duty free » est autre chose. */
 function exactTokenPhrase(label: string, phrase: string): boolean {
-  return ` ${normalizeMerchant(counterpartyPart(label))} `.includes(` ${phrase} `);
+  const text = normalizeMerchant(counterpartyPart(label));
+  // Une règle apprise autrefois peut encore contenir un numéro de carte, que le libellé nettoyé n'a plus.
+  phrase = normalizeMerchant(phrase);
+  if (!phrase) return false;
+  if (phrase.length <= 4) return `${withoutLead(text.split(' ')).join(' ')} `.startsWith(`${phrase} `);
+  return ` ${text} `.includes(` ${phrase} `);
 }
 
 /**
@@ -167,11 +216,6 @@ export function cardMerchantKey(label: string): string | null {
   return merchantTokens.slice(0, Math.min(3, merchantTokens.length)).join(' ');
 }
 
-// Un libellé change de mois en mois (« Salaire novembre ») : le nom du mois ne fait pas partie du payeur.
-const monthWords = new Set(
-  'janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre'.split(' '),
-);
-
 /** Expression stable qui identifie un payeur ou un commerçant, ou null quand la banque ne nomme personne. */
 export function transactionMerchantKey(label: string): string | null {
   const runs: string[][] = [[]];
@@ -180,8 +224,15 @@ export function transactionMerchantKey(label: string): string | null {
     else runs[runs.length - 1].push(token);
   }
   for (const run of runs) {
-    const key = run.slice(0, 3).join(' ');
-    if (key.length >= 4 && !isGenericMerchantKey(run.join(' '))) return key;
+    if (isGenericMerchantKey(run.join(' '))) continue;
+    const name = withoutLead(run),
+      key: string[] = [];
+    // Trois mots significatifs ; les articles au milieu du nom sont gardés sans être comptés.
+    for (const token of name) {
+      key.push(token);
+      if (key.filter((word) => !fillers.has(word)).length === 3) break;
+    }
+    if (key.join('').length >= 2 && !isGenericMerchantKey(key.join(' '))) return key.join(' ');
   }
   return null;
 }

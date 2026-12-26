@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ChevronRight, Pencil } from 'lucide-react';
@@ -18,6 +19,9 @@ import {
   detections,
   fixedItems,
   forecastMonths,
+  settledIds,
+  splitStopped,
+  typedTwin,
   usualSpending,
   type FixedItem,
   type ForecastItem,
@@ -102,7 +106,7 @@ export default function ForecastPage({
     ]);
     if (version !== sequence.current) return;
     const failure = saved.error || plan.error;
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else {
       setItems((saved.data || []) as ForecastItem[]);
       setLines((plan.data || []) as BudgetLine[]);
@@ -118,7 +122,7 @@ export default function ForecastPage({
   }, [householdId, refreshVersion]);
   const ownerOf = useMemo(() => (e: Entry) => moneyOwner(e, accountOf(e)), [accountOf]);
   const detected = useMemo(
-    () => detections(entries, (e) => accountOf(e)?.id, ownerOf, people, today),
+    () => detections(entries, (e) => accountOf(e)?.id, ownerOf, people, today, true),
     [entries, accountOf, ownerOf, people, today],
   );
   const own = useMemo(
@@ -132,8 +136,14 @@ export default function ForecastPage({
   const months = useMemo(
     () =>
       // The annual budget is the household's: a personal view relies on the person's own spending.
-      forecastMonths(fixed, person ? [] : lines, usualSpending(own, current), first, count),
-    [fixed, lines, own, person, current, first, count],
+      forecastMonths(
+        fixed,
+        person ? [] : lines,
+        usualSpending(own, current, fixed, settledIds(detected, person)),
+        first,
+        count,
+      ),
+    [fixed, lines, own, detected, person, current, first, count],
   );
   // A statement left behind hides recent income and spending: say which accounts are late.
   const late = lastStatements(entries, accountOf)
@@ -141,6 +151,20 @@ export default function ForecastPage({
       (s) => (!person || s.personId === person) && s.date < shiftMonth(current, -1) + '-' + today.slice(8),
     )
     .map((s) => `${displayText(s.name)} (${new Date(s.date + 'T12:00:00').toLocaleDateString(appLocale())})`);
+  // Said out loud: a rent that stops leaves the forecast, and its replacement may not be known yet.
+  const stopped = detected.filter(
+    (d) =>
+      d.ended &&
+      d.kind === 'expense' &&
+      d.cadence === 'monthly' &&
+      d.months >= 3 &&
+      (person ? d.personId === person : !d.betweenMembers),
+  );
+  const { kept, gone } = splitStopped(stopped, detected, items, first),
+    // Old news after three months, whereas a confirmed one is a wrong figure for as long as it counts.
+    recentlyGone = gone.filter((d) => d.lastDate >= shiftMonth(current, -3)),
+    names = (rows: typeof stopped) =>
+      rows.map((d) => `${displayText(d.label)} (${exact(d.amount)})`).join(', ');
   const categoryName = (id: string | null) => displayText(categories.find((c) => c.id === id)?.name || '');
   const average = (key: 'income' | 'fixed' | 'result') =>
     months.length ? months.reduce((n, m) => n + m[key], 0) / months.length : 0;
@@ -151,7 +175,7 @@ export default function ForecastPage({
     setBusy(true);
     setError('');
     const { error: failure } = await action;
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else await refresh();
     setBusy(false);
     return !failure;
@@ -260,6 +284,9 @@ export default function ForecastPage({
                       i.cadence === 'yearly' ? 'Une fois par an' : '',
                       i.start > first ? 'À partir de ' + monthLabel(i.start) : '',
                       i.end ? 'Jusqu’à ' + monthLabel(i.end) : '',
+                      typedTwin(i, fixed)
+                        ? `Même opération que « ${displayText(typedTwin(i, fixed)!.label)} » ? Retirez l’une des deux`
+                        : '',
                     ]
                       .filter(Boolean)
                       .map((t, n) => (
@@ -373,6 +400,27 @@ export default function ForecastPage({
               </div>
             </div>
           )}
+          {kept.length > 0 && (
+            <div className="review-hint" role="note">
+              <div>
+                <b>Toujours comptées, mais absentes de vos relevés</b>
+                <small>
+                  <span>Vous les aviez confirmées : retirez-les, ou indiquez leur dernier mois.</span>{' '}
+                  {names(kept)}
+                </small>
+              </div>
+            </div>
+          )}
+          {recentlyGone.length > 0 && (
+            <div className="review-hint" role="note">
+              <div>
+                <b>Dépenses arrêtées récemment</b>
+                <small>
+                  <span>Elles ne comptent plus dans les prévisions :</span> {names(recentlyGone)}
+                </small>
+              </div>
+            </div>
+          )}
           {pending.length > 0 && (
             <section className="card forecast-list">
               <div className="module-section-heading">
@@ -391,7 +439,9 @@ export default function ForecastPage({
                       </small>
                     </span>
                     <span className="flow-tag">
-                      {plural(i.months || 0, 'mois constaté', 'mois constatés')}
+                      {i.cadence === 'yearly'
+                        ? 'Une fois par an'
+                        : plural(i.months || 0, 'mois constaté', 'mois constatés')}
                     </span>
                     <strong>{exact(i.amount)}</strong>
                     <button type="button" className="primary" disabled={busy} onClick={() => keep(i)}>

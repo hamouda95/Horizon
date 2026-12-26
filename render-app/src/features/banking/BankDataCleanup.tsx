@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { supabase } from '../../lib/client';
@@ -72,7 +73,7 @@ export default function BankDataCleanup({
       setCleanupConfirm('');
       await onDeleted();
     } catch (e) {
-      setError((e as Error).message || 'La suppression n’a pas abouti.');
+      setError(errorMessage(e, 'La suppression n’a pas abouti.'));
     } finally {
       setBusy(false);
     }

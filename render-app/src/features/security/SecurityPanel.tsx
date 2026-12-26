@@ -1,3 +1,5 @@
+import { confirmText } from '../../lib/confirm';
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useState } from 'react';
 import { KeyRound, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
 import { supabase } from '../../lib/client';
@@ -28,7 +30,7 @@ export default function SecurityPanel({ email }: { email: string }) {
     setError('');
     setNotice('');
     void fn()
-      .catch((err) => setError((err as Error).message || 'La demande n’a pas abouti.'))
+      .catch((err) => setError(errorMessage(err, 'La demande n’a pas abouti.')))
       .finally(() => setBusy(false));
   };
 
@@ -64,7 +66,7 @@ export default function SecurityPanel({ email }: { email: string }) {
     run(async () => {
       if (
         !factors?.length ||
-        !window.confirm(
+        !confirmText(
           'Désactiver la double authentification ? Votre compte ne sera plus protégé que par votre mot de passe.',
         )
       )
@@ -86,7 +88,7 @@ export default function SecurityPanel({ email }: { email: string }) {
     });
   const signOutEverywhere = () =>
     run(async () => {
-      if (!window.confirm('Déconnecter Horizon sur tous vos appareils, y compris celui-ci ?')) return;
+      if (!confirmText('Déconnecter Horizon sur tous vos appareils, y compris celui-ci ?')) return;
       const { error: signOutError } = await supabase.auth.signOut({ scope: 'global' });
       if (signOutError) throw signOutError;
     });

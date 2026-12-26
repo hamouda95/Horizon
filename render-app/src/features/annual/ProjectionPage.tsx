@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { supabase } from '../../lib/client';
@@ -39,10 +40,12 @@ const valueOf = (y: ProjectionYear, key: (typeof series)[number]['key']) =>
   key === 'loan' ? y.loan.wealth : key === 'cash' ? y.cash.wealth : y.renting;
 
 function WealthChart({ years }: { years: ProjectionYear[] }) {
-  const width = 760,
+  // On a phone the drawing is shrunk by half: a narrower one keeps its texts readable.
+  const narrow = window.innerWidth <= 650,
+    width = narrow ? 420 : 760,
     height = 260,
-    left = 52,
-    bottom = 26,
+    left = 58,
+    bottom = 30,
     values = years.flatMap((y) => series.map((s) => valueOf(y, s.key))),
     top = Math.max(1, ...values),
     low = Math.min(0, ...values);
@@ -61,7 +64,7 @@ function WealthChart({ years }: { years: ProjectionYear[] }) {
         ))}
         {years.map(
           (r, i) =>
-            i % Math.ceil(years.length / 8) === 0 && (
+            i % Math.ceil(years.length / (narrow ? 4 : 8)) === 0 && (
               <text key={r.year} x={x(i)} y={height - 6} textAnchor="middle">
                 {r.year}
               </text>
@@ -117,7 +120,7 @@ export default function ProjectionPage({
         supabase.from('household_budget_lines').select('*').eq('household_id', householdId).limit(500),
       ]);
       if (version !== sequence.current) return;
-      if (failure) setError(failure.message);
+      if (failure) setError(errorMessage(failure));
       else {
         setSaved(data ? readParameters(data.parameters) : null);
         setPlan((lines.data || []) as BudgetLine[]);
@@ -165,7 +168,7 @@ export default function ProjectionPage({
       parameters: next as unknown as Json,
       updated_at: new Date().toISOString(),
     });
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else {
       setSaved(next);
       setForm(null);

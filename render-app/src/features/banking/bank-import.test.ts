@@ -55,7 +55,9 @@ test('permet de corriger le mapping et signale les dates et montants invalides',
 test('importe QIF et OFX/QFX en conservant identifiant et signe', () => {
   const qif = parseDelimitedStatement('!Type:Bank\nD27/10/2026\nT-4.25\nPMarket\nN42\n^', 'statement.qif');
   assert.equal(qif.transactions[0].amountCents, -425);
-  assert.equal(qif.transactions[0].externalId, '42');
+  // Un numéro QIF peut se répéter : c'est une référence, pas un identifiant.
+  assert.equal(qif.transactions[0].externalId, null);
+  assert.equal(qif.transactions[0].reference, '42');
   const ofx = parseDelimitedStatement(
     '<OFX><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261027000000<TRNAMT>-8.50<FITID>abc<NAME>Bus pass</STMTTRN></BANKTRANLIST></OFX>',
     'statement.ofx',

@@ -39,7 +39,7 @@ function headerKey(value: string) {
     .trim();
 }
 function hasSavingsSignal(value: string) {
-  const key = headerKey(value).replace(/caisse d epargne/g, '');
+  const key = headerKey(value).replace(/caisses? (?:d )?epargne/g, ' ');
   return /\b(livret|epargne|savings|compte epargne)\b/.test(key);
 }
 /** Banque et type de compte d'un relevé, d'après son nom de fichier puis son contenu. */
@@ -89,16 +89,17 @@ export function detectSource(filename: string, statement?: StatementPreview): De
         .join(' ')
     : '';
   const hasCardActivity = /\b(carte|cb|paiement carte)\b/.test(normalize(labels));
+  const hasEverydayActivity = /\b(prlv|prelevement|salaire|loyer|cheque|retrait)\b/.test(normalize(labels));
   const hasSavingsActivity = hasSavingsSignal(labels);
   let type: DetectedSource['type'] = bankMatch?.[2] || 'checking';
   let explicitAccountType = filenameHasSavings || accountHasSavings || accountHasChecking;
   if (filenameHasSavings || accountHasSavings) type = 'savings';
   else if (accountHasChecking || hasCardActivity) {
     type = 'checking';
-    explicitAccountType = true;
-  } else if (hasSavingsActivity) {
+    if (hasCardActivity) explicitAccountType = true;
+  } else if (hasSavingsActivity && !hasEverydayActivity) {
+    // Les libellés ne donnent qu'un indice : un compte courant verse aussi sur un livret.
     type = 'savings';
-    explicitAccountType = true;
   } else if (/\b(cash|especes)\b/.test(descriptor)) type = 'cash';
   return { name: detectedName, type, explicitAccountType };
 }

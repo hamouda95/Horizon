@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { useState } from 'react';
 import { ModuleDrawer } from '../../components/ModuleUI';
 import { parseEuroCents } from '../../lib/money';
@@ -72,7 +73,7 @@ export default function CategoryBudgetEditor({
           setBusy(true);
           setError('');
           void save()
-            .catch((e) => setError(e.message))
+            .catch((e) => setError(errorMessage(e)))
             .finally(() => setBusy(false));
         }}
       >

@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errors';
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/client';
 import type { Entry } from './household-data';
@@ -77,8 +78,9 @@ export function useCorrections({
       outdated = outdatedRules(corrected, rules, known),
       after = [...known.filter((rule) => !keys.has(ruleKey(rule)) && !outdated.includes(rule)), ...rules],
       fixed = new Map(corrected.map((e) => [e.id, e]));
-    await deleteRules(householdId, outdated);
+    // Enregistrer avant de retirer : une coupure entre les deux ne perd jamais une règle.
     await saveRules(householdId, userId, rules);
+    await deleteRules(householdId, outdated);
     setLesson({
       corrected,
       rules,
@@ -90,6 +92,16 @@ export function useCorrections({
       ),
       scope: rules.length === 1 ? (rules[0].amount_cents ? 'amount' : 'payee') : null,
     });
+  }
+
+  /** Remet les règles d'avant la leçon, puis retire celles qu'elle avait ajoutées. */
+  async function restore({ rules: added, replaced }: Lesson) {
+    const kept = new Set(replaced.map(ruleKey));
+    await saveRules(householdId, userId, replaced);
+    await deleteRules(
+      householdId,
+      added.filter((rule) => !kept.has(ruleKey(rule))),
+    );
   }
 
   /** Une leçon qui échoue n'annule jamais la correction : elle est seulement signalée. */
@@ -110,7 +122,7 @@ export function useCorrections({
       await task();
       return true;
     } catch (e) {
-      setError((e as Error).message || 'Correction impossible.');
+      setError(errorMessage(e, 'Correction impossible.'));
       return false;
     } finally {
       setBusy(false);
@@ -163,15 +175,13 @@ export function useCorrections({
     forget: () =>
       run(async () => {
         if (!lesson) return;
-        await deleteRules(householdId, lesson.rules);
-        await saveRules(householdId, userId, lesson.replaced);
+        await restore(lesson);
         setLesson(null);
       }),
     changeScope: (scope: RuleScope) =>
       run(async () => {
         if (!lesson || lesson.scope === scope) return;
-        await deleteRules(householdId, lesson.rules);
-        await saveRules(householdId, userId, lesson.replaced);
+        await restore(lesson);
         await learn(lesson.corrected, scope);
       }),
   };

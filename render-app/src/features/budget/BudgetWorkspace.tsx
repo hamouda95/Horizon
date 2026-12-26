@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { appCurrency } from '../../lib/currency';
 import { Pencil } from 'lucide-react';
 import CategoryBudgetEditor from './CategoryBudgetEditor';
@@ -71,7 +72,7 @@ export default function BudgetWorkspace({
     setInlineError('');
     void applySuggestions(householdId, month, [{ categoryId, suggestedCents: cents }], true)
       .then(() => onChanged?.())
-      .catch((e) => setInlineError((e as Error).message || 'Enregistrement impossible.'))
+      .catch((e) => setInlineError(errorMessage(e, 'Enregistrement impossible.')))
       .finally(() => setApplying(''));
   };
   const [configure, setConfigure] = useState(false),
@@ -101,7 +102,7 @@ export default function BudgetWorkspace({
     alerts = rows.filter((r) => r.percent !== null && r.percent >= 90).length,
     allocated = rows.filter((r) => r.limit !== null),
     allocatedSpent = allocated.reduce((n, r) => n + r.spent, 0),
-    margin = cap - spent,
+    margin = cap - allocatedSpent,
     unavailable = loading || Boolean(error);
   return (
     <div className="module-page budget-workspace">
@@ -127,9 +128,13 @@ export default function BudgetWorkspace({
           {
             label: margin < 0 && allocated.length ? 'Dépassement du budget' : 'Budget restant',
             value: unavailable ? '—' : allocated.length ? money(Math.abs(margin)) : 'À définir',
+            note:
+              allocated.length && spent > allocatedSpent
+                ? 'En plus, hors enveloppe : ' + money(spent - allocatedSpent)
+                : undefined,
             hint:
               spent > allocatedSpent
-                ? 'Enveloppes − toutes les sorties, dont ' + money(spent - allocatedSpent) + ' hors enveloppe'
+                ? 'Catégories avec enveloppe ; ' + money(spent - allocatedSpent) + ' dépensés hors enveloppe'
                 : 'Enveloppes − sorties de consommation',
             tone: allocated.length && margin < 0 ? 'negative' : '',
           },

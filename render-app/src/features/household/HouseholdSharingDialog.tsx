@@ -1,3 +1,5 @@
+import { confirmText } from '../../lib/confirm';
+import { errorMessage } from '../../lib/errors';
 import { displayText } from '../../lib/text';
 import { appLocale } from '../../lib/locale';
 import { useEffect, useState } from 'react';
@@ -20,10 +22,12 @@ export default function HouseholdSharingDialog({
   householdId,
   householdName,
   role,
+  onLeft,
 }: {
   householdId: string;
   householdName: string;
   role: 'owner' | 'member';
+  onLeft: () => Promise<void>;
 }) {
   const [email, setEmail] = useState(''),
     [inviteUrl, setInviteUrl] = useState(''),
@@ -49,7 +53,7 @@ export default function HouseholdSharingDialog({
     setInvites((inviteResult.data || []) as Invite[]);
   }
   useEffect(() => {
-    void refresh().catch((e) => setError((e as Error).message || 'Impossible de charger les invitations.'));
+    void refresh().catch((e) => setError(errorMessage(e, 'Impossible de charger les invitations.')));
   }, [householdId, role]);
   async function createInvite(e: React.FormEvent) {
     e.preventDefault();
@@ -73,7 +77,7 @@ export default function HouseholdSharingDialog({
       setNotice('Lien créé. Il expire dans 7 jours.');
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Impossible de créer cette invitation.');
+      setError(errorMessage(e, 'Impossible de créer cette invitation.'));
     } finally {
       setBusy(false);
     }
@@ -87,7 +91,7 @@ export default function HouseholdSharingDialog({
     }
   }
   async function revokeInvite(id: string) {
-    if (!window.confirm('Révoquer cette invitation ?')) return;
+    if (!confirmText('Révoquer cette invitation ?')) return;
     setBusy(true);
     setError('');
     try {
@@ -95,13 +99,13 @@ export default function HouseholdSharingDialog({
       if (deleteError) throw deleteError;
       await refresh();
     } catch (e) {
-      setError((e as Error).message || 'Impossible de révoquer cette invitation.');
+      setError(errorMessage(e, 'Impossible de révoquer cette invitation.'));
     } finally {
       setBusy(false);
     }
   }
   async function removeMember(member: Member) {
-    if (!window.confirm(`Retirer ${member.email} du foyer ?`)) return;
+    if (!confirmText(`Retirer ${member.email} du foyer ?`)) return;
     setBusy(true);
     setError('');
     try {
@@ -113,19 +117,39 @@ export default function HouseholdSharingDialog({
       await refresh();
       setNotice('Accès retiré.');
     } catch (e) {
-      setError((e as Error).message || 'Impossible de retirer ce membre.');
+      setError(errorMessage(e, 'Impossible de retirer ce membre.'));
     } finally {
+      setBusy(false);
+    }
+  }
+  async function leave() {
+    if (
+      !confirmText(
+        'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.',
+      )
+    )
+      return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error: leaveError } = await supabase.rpc('leave_household', { p_household_id: householdId });
+      if (leaveError) throw leaveError;
+      await onLeft();
+    } catch (e) {
+      setError(errorMessage(e, 'Impossible de quitter ce foyer.'));
       setBusy(false);
     }
   }
   return (
     <div className="sharing-dialog">
       <span className="overline">Partage du foyer</span>
-      <h2>Inviter un proche</h2>
-      <p>
-        Ajoutez un adulte au budget « {householdName} ». Si cette personne possède déjà un foyer, il reste
-        intact : elle pourra passer de l’un à l’autre avec l’icône du foyer.
-      </p>
+      <h2>{role === 'owner' ? 'Inviter un proche' : 'Votre accès à ce foyer'}</h2>
+      {role === 'owner' && (
+        <p>
+          Ajoutez un adulte au budget « {householdName} ». Si cette personne possède déjà un foyer, il reste
+          intact : elle pourra passer de l’un à l’autre avec l’icône du foyer.
+        </p>
+      )}
       {error && (
         <div className="error" role="alert">
           {displayText(error)}
@@ -137,9 +161,14 @@ export default function HouseholdSharingDialog({
         </div>
       )}
       {role !== 'owner' ? (
-        <div className="field-help">
-          Seul le propriétaire du foyer peut créer des invitations ou gérer les accès.
-        </div>
+        <>
+          <div className="field-help">
+            Seul le propriétaire du foyer peut créer des invitations ou gérer les accès.
+          </div>
+          <button type="button" className="secondary" disabled={busy} onClick={() => void leave()}>
+            Quitter ce foyer
+          </button>
+        </>
       ) : (
         <>
           <form onSubmit={createInvite}>
@@ -150,7 +179,7 @@ export default function HouseholdSharingDialog({
                 maxLength={254}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Personne@exemple.fr"
+                placeholder="personne@exemple.fr"
               />
             </label>
             <p className="field-help">
@@ -189,7 +218,7 @@ export default function HouseholdSharingDialog({
               <button
                 className="textbtn"
                 type="button"
-                onClick={() => void refresh().catch((e) => setError((e as Error).message))}
+                onClick={() => void refresh().catch((e) => setError(errorMessage(e)))}
               >
                 <RefreshCw size={15} /> Actualiser
               </button>

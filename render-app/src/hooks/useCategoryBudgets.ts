@@ -1,3 +1,4 @@
+import { errorMessage } from '../lib/errors';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/client';
 import { collectPages } from '../lib/pagination';
@@ -65,7 +66,7 @@ export function useCategoryBudgets(
             householdId,
             overrides: [],
             rules: [],
-            error: e.message || 'Budgets indisponibles',
+            error: errorMessage(e, 'Budgets indisponibles'),
             loading: false,
           });
       });

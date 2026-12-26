@@ -56,3 +56,14 @@ it('n’apprend rien d’un libellé bancaire sans contrepartie ni d’un interm
       ?.merchant_key,
   ).toBe('paypal lebara');
 });
+it('ne prend pas un salaire ou un loyer dont le motif cite un membre pour un virement interne', () => {
+  const people = [{ name: 'Camille Durand', relationship: 'self', active: true }];
+  for (const label of [
+    'VIR SEPA RECU SOCIETE FICTIVE · SALAIRE CAMILLE DURAND',
+    'VIR SEPA EMIS AGENCE FICTIVE · LOYER CAMILLE DURAND',
+    'VIR SEPA RECU · SALAIRE CAMILLE DURAND',
+  ])
+    expect(isMemberTransfer(label, people)).toBe(false);
+  expect(isMemberTransfer('VIR SEPA RECU CAMILLE DURAND · LOYER', people)).toBe(true);
+  expect(isMemberTransfer('VIR SEPA RECU · POUR CAMILLE DURAND', people)).toBe(true);
+});

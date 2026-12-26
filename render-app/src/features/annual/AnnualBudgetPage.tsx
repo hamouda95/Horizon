@@ -1,3 +1,5 @@
+import { confirmText } from '../../lib/confirm';
+import { errorMessage } from '../../lib/errors';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -8,7 +10,6 @@ import { appLocale } from '../../lib/locale';
 import { displayText } from '../../lib/text';
 import { parseEuroCents } from '../../lib/money';
 import { localToday } from '../../lib/dates';
-import { translateDisplayed } from '../../lib/dom-translation';
 import { ModuleHeader, MetricStrip, ModuleTabs, ModuleDrawer } from '../../components/ModuleUI';
 import type { Entry } from '../../hooks/household-data';
 import {
@@ -116,7 +117,7 @@ export default function AnnualBudgetPage({
         setError('');
       }
     } catch (e) {
-      if (version === sequence.current) setError((e as Error).message || 'Budget annuel indisponible.');
+      if (version === sequence.current) setError(errorMessage(e, 'Budget annuel indisponible.'));
     } finally {
       if (version === sequence.current) setLoading(false);
     }
@@ -202,7 +203,7 @@ export default function AnnualBudgetPage({
           .eq('id', draft.id)
           .eq('household_id', householdId)
       : await supabase.from('household_budget_lines').insert(payload);
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else {
       setDraft(null);
       setNotice('Poste enregistré.');
@@ -211,14 +212,14 @@ export default function AnnualBudgetPage({
     setBusy(false);
   }
   async function remove(line: BudgetLine) {
-    if (!window.confirm(translateDisplayed(`Supprimer le poste « ${line.label} » ?`))) return;
+    if (!confirmText(`Supprimer le poste « ${line.label} » ?`)) return;
     setBusy(true);
     const { error: failure } = await supabase
       .from('household_budget_lines')
       .delete()
       .eq('id', line.id)
       .eq('household_id', householdId);
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else {
       setNotice('Poste supprimé.');
       await refresh();
@@ -227,10 +228,8 @@ export default function AnnualBudgetPage({
   }
   async function applyCeilings() {
     if (
-      !window.confirm(
-        translateDisplayed(
-          `Remplacer les plafonds mensuels de ${year} par ce budget ? Les plafonds déjà saisis pour ces catégories seront écrasés.`,
-        ),
+      !confirmText(
+        `Remplacer les plafonds mensuels de ${year} par ce budget ? Les plafonds déjà saisis pour ces catégories seront écrasés.`,
       )
     )
       return;
@@ -240,7 +239,7 @@ export default function AnnualBudgetPage({
       monthlyCeilings(own, year).map((r) => ({ ...r, household_id: householdId })),
       { onConflict: 'household_id,category_id,month' },
     );
-    if (failure) setError(failure.message);
+    if (failure) setError(errorMessage(failure));
     else {
       setNotice('Plafonds mensuels mis à jour dans la page Budget.');
       await onChanged();
@@ -284,16 +283,16 @@ export default function AnnualBudgetPage({
       <MetricStrip
         items={[
           { label: 'Total prévu sur l’année', value: money(total) },
-          { label: 'Prévu ce mois', value: money(planned), hint: monthName(month) },
+          { label: 'Prévu sur le mois', value: money(planned), hint: `${monthName(month)} ${year}` },
           {
-            label: 'Dépensé ce mois',
+            label: 'Dépensé sur le mois',
             value: money(real),
-            hint: 'Relevés bancaires, puis saisies manuelles en attente',
+            hint: `${monthName(month)} ${year}`,
           },
           {
             label: 'Marge depuis janvier',
             value: money(margin),
-            hint: 'Tant qu’elle est positive, l’année tient.',
+            hint: 'Mois terminés. Tant qu’elle est positive, l’année tient.',
             tone: margin < 0 ? 'negative' : '',
           },
         ]}

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/errors';
 import { appCurrency } from '../../lib/currency';
 import { useState } from 'react';
 import { Sparkles } from 'lucide-react';
@@ -93,7 +94,7 @@ export default function BudgetSuggestions({
       setSelected(null);
       await onChanged();
     } catch (e) {
-      setError((e as Error).message || 'Enregistrement impossible.');
+      setError(errorMessage(e, 'Enregistrement impossible.'));
     } finally {
       setBusy(false);
     }

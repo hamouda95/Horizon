@@ -7909,14 +7909,14 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Based on the type chosen in the filters. Click a category to filter the list.',
     ar: 'حسب النوع المختار في عوامل التصفية. انقر على فئة لتصفية القائمة.',
   },
-  'Mouvements courants et à vérifier, hors virements internes, épargne, placements et prêts. Cliquez sur une catégorie pour filtrer la liste.':
+  'Mouvements courants, hors opérations à vérifier, virements internes, épargne, placements et prêts. Cliquez sur une catégorie pour filtrer la liste.':
     {
-      en: 'Everyday and to-check movements, excluding internal transfers, savings, investments and loans. Click a category to filter the list.',
-      ar: 'الحركات العادية والتي تحتاج مراجعة، دون التحويلات الداخلية والادخار والاستثمارات والقروض. انقر على فئة لتصفية القائمة.',
+      en: 'Everyday movements, excluding operations to check, internal transfers, savings, investments and loans. Click a category to filter the list.',
+      ar: 'الحركات العادية، دون العمليات التي تحتاج مراجعة والتحويلات الداخلية والادخار والاستثمارات والقروض. انقر على فئة لتصفية القائمة.',
     },
-  'Mouvements courants et à vérifier, hors virements internes, épargne, placements et prêts.': {
-    en: 'Everyday and to-check movements, excluding internal transfers, savings, investments and loans.',
-    ar: 'الحركات العادية والتي تحتاج مراجعة، دون التحويلات الداخلية والادخار والاستثمارات والقروض.',
+  'Mouvements courants, hors opérations à vérifier, virements internes, épargne, placements et prêts.': {
+    en: 'Everyday movements, excluding operations to check, internal transfers, savings, investments and loans.',
+    ar: 'الحركات العادية، دون العمليات التي تحتاج مراجعة والتحويلات الداخلية والادخار والاستثمارات والقروض.',
   },
   'Hors virements internes, épargne, placements et prêts.': {
     en: 'Excluding internal transfers, savings, investments and loans.',
@@ -8315,6 +8315,284 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Spent this month',
     ar: 'المصروف هذا الشهر',
   },
+  'Rejoindre le foyer de cette invitation ? Il s’ajoute aux vôtres et devient le foyer affiché. Vous pourrez le quitter depuis « Partager mon foyer ».':
+    {
+      en: 'Join the household in this invitation? It is added to yours and becomes the one displayed. You can leave it from the household menu.',
+      ar: 'هل تريد الانضمام إلى أسرة هذه الدعوة؟ ستُضاف إلى أسرك وتصبح المعروضة. يمكنك مغادرتها من قائمة الأسرة.',
+    },
+  'Quitter ce foyer ? Vous n’y aurez plus accès. Les opérations et comptes que vous y avez ajoutés y restent.':
+    {
+      en: 'Leave this household? You will no longer have access. The operations and accounts you added stay in it.',
+      ar: 'هل تريد مغادرة هذه الأسرة؟ لن يمكنك الوصول إليها. تبقى فيها العمليات والحسابات التي أضفتها.',
+    },
+  'Quitter ce foyer': {
+    en: 'Leave this household',
+    ar: 'مغادرة هذه الأسرة',
+  },
+  'Impossible de quitter ce foyer.': {
+    en: 'Could not leave this household.',
+    ar: 'تعذرت مغادرة هذه الأسرة.',
+  },
+  'Déconnexion impossible pour le moment. Vérifiez votre connexion, puis réessayez.': {
+    en: 'Could not sign out right now. Check your connection, then try again.',
+    ar: 'تعذر تسجيل الخروج الآن. تحقق من الاتصال ثم أعد المحاولة.',
+  },
+  'Cette opération a été modifiée ou supprimée entre-temps. Fermez la fiche et rouvrez-la pour partir de la dernière version.':
+    {
+      en: 'This operation was changed or deleted in the meantime. Close it and reopen it to start from the latest version.',
+      ar: 'تم تعديل هذه العملية أو حذفها في هذه الأثناء. أغلقها ثم افتحها من جديد للبدء من أحدث نسخة.',
+    },
+  'Ligne de solde ou de total': {
+    en: 'Balance or total line',
+    ar: 'سطر رصيد أو مجموع',
+  },
+  'Opération annulée': {
+    en: 'Cancelled operation',
+    ar: 'عملية ملغاة',
+  },
+  'Opération encore en attente': {
+    en: 'Operation still pending',
+    ar: 'عملية لا تزال معلقة',
+  },
+  'Ce fichier contient {0} comptes. Exportez un relevé par compte, puis importez-les un par un.': {
+    en: 'This file contains {0} accounts. Export one statement per account, then import them one by one.',
+    ar: 'يحتوي هذا الملف على {0} حسابات. صدّر كشفًا لكل حساب ثم استوردها واحدًا تلو الآخر.',
+  },
+  'Fermer sans enregistrer ? Votre saisie sera perdue.': {
+    en: 'Close without saving? What you typed will be lost.',
+    ar: 'إغلاق دون حفظ؟ ستفقد ما أدخلته.',
+  },
+  'Vos données n’ont pas pu être chargées. Rien n’est perdu.': {
+    en: 'Your data could not be loaded. Nothing is lost.',
+    ar: 'تعذر تحميل بياناتك. لم يُفقد شيء.',
+  },
+  'Créez votre foyer pour suivre vos comptes, votre budget et vos prévisions.': {
+    en: 'Create your household to follow your accounts, budget and forecasts.',
+    ar: 'أنشئ أسرتك لمتابعة حساباتك وميزانيتك وتوقعاتك.',
+  },
+  Réessayer: {
+    en: 'Try again',
+    ar: 'إعادة المحاولة',
+  },
+  'Créer mon foyer': {
+    en: 'Create my household',
+    ar: 'إنشاء أسرتي',
+  },
+  'Vos comptes n’ont pas pu être lus : le choix du membre et les filtres par banque manquent pour le moment.':
+    {
+      en: 'Your accounts could not be read: the member choice and bank filters are missing for now.',
+      ar: 'تعذرت قراءة حساباتك: اختيار العضو والتصفية حسب البنك غير متاحين الآن.',
+    },
+  'Réglages du foyer': {
+    en: 'Household settings',
+    ar: 'إعدادات الأسرة',
+  },
+  'L’opération n’a pas été enregistrée. Vérifiez votre connexion, puis réessayez.': {
+    en: 'The operation was not saved. Check your connection, then try again.',
+    ar: 'لم تُحفظ العملية. تحقق من الاتصال ثم أعد المحاولة.',
+  },
+  'Prévu sur le mois': {
+    en: 'Planned for the month',
+    ar: 'المتوقع خلال الشهر',
+  },
+  'Dépensé sur le mois': {
+    en: 'Spent over the month',
+    ar: 'المصروف خلال الشهر',
+  },
+  'À mettre de côté : {0} par mois pendant {1} mois pour tenir l’échéance': {
+    en: 'Set aside {0} per month for {1} months to meet the deadline',
+    ar: 'ادخر {0} شهريًا لمدة {1} أشهر للوفاء بالموعد',
+  },
+  '{0} opération détectée. Vérifiez avant d’importer.': {
+    en: '{0} operation found. Check before importing.',
+    ar: 'تم العثور على {0} عملية. تحقق قبل الاستيراد.',
+  },
+  '{0} opérations détectées. Vérifiez avant d’importer.': {
+    en: '{0} operations found. Check before importing.',
+    ar: 'تم العثور على {0} عمليات. تحقق قبل الاستيراد.',
+  },
+  'La langue s’applique à l’interface et aux formats de date et de nombre. Vos libellés d’opérations restent tels quels.':
+    {
+      en: 'The language applies to the interface and to date and number formats. Your operation labels stay as they are.',
+      ar: 'تُطبق اللغة على الواجهة وتنسيقات التاريخ والأرقام. تبقى تسميات عملياتك كما هي.',
+    },
+  'Catégories avec plafond ; {0} hors plafond': {
+    en: 'Categories with a cap; {0} outside caps',
+    ar: 'الفئات ذات السقف؛ {0} خارج السقف',
+  },
+  'Catégories avec enveloppe ; {0} dépensés hors enveloppe': {
+    en: 'Categories with an envelope; {0} spent outside envelopes',
+    ar: 'الفئات ذات الظرف؛ {0} أُنفقت خارج الظروف',
+  },
+  'Plafond : {0} · hors plafond : {1}': {
+    en: 'Cap: {0} · outside caps: {1}',
+    ar: 'السقف: {0} · خارج السقف: {1}',
+  },
+  'Reprendre les plafonds de {0}': {
+    en: 'Reuse the caps of {0}',
+    ar: 'إعادة استخدام سقوف {0}',
+  },
+  'Tout replier': {
+    en: 'Collapse all',
+    ar: 'طي الكل',
+  },
+  'Sans sous-catégorie': {
+    en: 'No subcategory',
+    ar: 'بدون فئة فرعية',
+  },
+  'Objectif d’épargne': {
+    en: 'Savings goal',
+    ar: 'هدف الادخار',
+  },
+  'Cette invitation n’est plus valable. Demandez un nouveau lien.': {
+    en: 'This invitation is no longer valid. Ask for a new link.',
+    ar: 'لم تعد هذه الدعوة صالحة. اطلب رابطًا جديدًا.',
+  },
+  'Cette invitation a déjà servi. Demandez un nouveau lien.': {
+    en: 'This invitation has already been used. Ask for a new link.',
+    ar: 'استُخدمت هذه الدعوة من قبل. اطلب رابطًا جديدًا.',
+  },
+  'Ce foyer est déjà le vôtre.': {
+    en: 'This household is already yours.',
+    ar: 'هذه الأسرة أسرتك بالفعل.',
+  },
+  'Cette invitation est destinée à une autre adresse e-mail.': {
+    en: 'This invitation is for another email address.',
+    ar: 'هذه الدعوة موجهة إلى بريد إلكتروني آخر.',
+  },
+  'Trop d’invitations en attente : révoquez-en une d’abord.': {
+    en: 'Too many pending invitations: revoke one first.',
+    ar: 'عدد كبير من الدعوات المعلقة: ألغِ واحدة أولًا.',
+  },
+  'Seul le propriétaire du foyer peut faire cette action.': {
+    en: 'Only the household owner can do this.',
+    ar: 'مالك الأسرة وحده يمكنه القيام بذلك.',
+  },
+  'Seule la personne qui a ajouté ce compte peut faire cette action.': {
+    en: 'Only the person who added this account can do this.',
+    ar: 'الشخص الذي أضاف هذا الحساب وحده يمكنه القيام بذلك.',
+  },
+  'Ces comptes n’ont pas le même type ou la même devise. Corrigez-les d’abord.': {
+    en: 'These accounts differ in type or currency. Correct them first.',
+    ar: 'يختلف نوع هذه الحسابات أو عملتها. صححها أولًا.',
+  },
+  'Cette opération règle une échéance : détachez-la d’abord dans « Échéances ».': {
+    en: 'This operation settles a bill: unlink it first in “Bills”.',
+    ar: 'هذه العملية تسدد استحقاقًا: افصلها أولًا من «الاستحقاقات».',
+  },
+  'Ces deux opérations ne correspondent pas : montant, sens ou date diffèrent.': {
+    en: 'These two operations do not match: amount, direction or date differ.',
+    ar: 'لا تتطابق العمليتان: يختلف المبلغ أو الاتجاه أو التاريخ.',
+  },
+  'Certaines opérations ont été supprimées entre-temps. Actualisez la page.': {
+    en: 'Some operations were deleted in the meantime. Refresh the page.',
+    ar: 'حُذفت بعض العمليات في هذه الأثناء. حدّث الصفحة.',
+  },
+  'Cette catégorie ne convient pas à toutes les opérations choisies.': {
+    en: 'This category does not suit all the selected operations.',
+    ar: 'لا تناسب هذه الفئة كل العمليات المختارة.',
+  },
+  'Ce compte n’est pas dans la devise du foyer.': {
+    en: 'This account is not in the household currency.',
+    ar: 'هذا الحساب ليس بعملة الأسرة.',
+  },
+  'Une dette se saisit avec un solde négatif.': {
+    en: 'A debt is entered as a negative balance.',
+    ar: 'يُدخل الدين برصيد سالب.',
+  },
+  'Ce type de compte ne peut pas avoir un solde négatif.': {
+    en: 'This type of account cannot have a negative balance.',
+    ar: 'لا يمكن أن يكون رصيد هذا النوع من الحسابات سالبًا.',
+  },
+  'Confirmez d’abord votre adresse avec le lien reçu par e-mail.': {
+    en: 'First confirm your address with the link sent by email.',
+    ar: 'أكد عنوانك أولًا عبر الرابط المرسل بالبريد.',
+  },
+  'Un compte existe déjà avec cette adresse. Connectez-vous.': {
+    en: 'An account already exists with this address. Sign in.',
+    ar: 'يوجد حساب بهذا العنوان. سجّل الدخول.',
+  },
+  'Trop de tentatives. Patientez quelques minutes, puis réessayez.': {
+    en: 'Too many attempts. Wait a few minutes, then try again.',
+    ar: 'محاولات كثيرة. انتظر بضع دقائق ثم أعد المحاولة.',
+  },
+  'Ce mot de passe est trop courant. Choisissez-en un autre.': {
+    en: 'This password is too common. Choose another one.',
+    ar: 'كلمة المرور هذه شائعة جدًا. اختر غيرها.',
+  },
+  'Choisissez un mot de passe différent de l’ancien.': {
+    en: 'Choose a password different from the old one.',
+    ar: 'اختر كلمة مرور مختلفة عن السابقة.',
+  },
+  'La demande n’a pas abouti. Vérifiez votre connexion, puis réessayez.': {
+    en: 'The request did not succeed. Check your connection, then try again.',
+    ar: 'لم ينجح الطلب. تحقق من الاتصال ثم أعد المحاولة.',
+  },
+  'Connexion impossible. Vérifiez votre réseau, puis réessayez.': {
+    en: 'Could not connect. Check your network, then try again.',
+    ar: 'تعذر الاتصال. تحقق من الشبكة ثم أعد المحاولة.',
+  },
+  'Le serveur a mis trop de temps à répondre. Réessayez dans un instant.': {
+    en: 'The server took too long to answer. Try again in a moment.',
+    ar: 'استغرق الخادم وقتًا طويلًا. أعد المحاولة بعد قليل.',
+  },
+  'Votre session a expiré. Reconnectez-vous.': {
+    en: 'Your session has expired. Sign in again.',
+    ar: 'انتهت جلستك. سجّل الدخول من جديد.',
+  },
+  'En plus, hors enveloppe : {0}': {
+    en: 'Also spent outside envelopes: {0}',
+    ar: 'إضافة إلى ذلك خارج الظروف: {0}',
+  },
+  'Déconnecter Horizon sur tous vos appareils, y compris celui-ci ?': {
+    en: 'Sign out of Horizon on all your devices, including this one?',
+    ar: 'تسجيل الخروج من Horizon على كل أجهزتك، بما فيها هذا الجهاز؟',
+  },
+  'Désactiver la double authentification ? Votre compte ne sera plus protégé que par votre mot de passe.': {
+    en: 'Turn off two-step verification? Your account will only be protected by your password.',
+    ar: 'إيقاف التحقق بخطوتين؟ سيبقى حسابك محميًا بكلمة المرور فقط.',
+  },
+  'Vous pouvez aussi inviter un adulte à rejoindre l’application depuis « Inviter un proche ». Les enfants n’ont pas besoin de créer un compte.':
+    {
+      en: 'You can also invite an adult to join the app from “Invite someone”. Children do not need an account.',
+      ar: 'يمكنك أيضًا دعوة شخص بالغ للانضمام من «دعوة قريب». لا يحتاج الأطفال إلى حساب.',
+    },
+  'Votre accès à ce foyer': {
+    en: 'Your access to this household',
+    ar: 'وصولك إلى هذه الأسرة',
+  },
+  'Dépenses arrêtées récemment': {
+    en: 'Spending that stopped recently',
+    ar: 'مصروفات توقفت مؤخرًا',
+  },
+  'Elles ne comptent plus dans les prévisions :': {
+    en: 'It no longer counts in the forecast:',
+    ar: 'لم تعد تُحسب في التوقعات:',
+  },
+  'Ce montant n’est pas lisible. Exemple : 12,50.': {
+    en: 'This amount cannot be read. Example: 12.50.',
+    ar: 'تعذرت قراءة هذا المبلغ. مثال: 12.50.',
+  },
+  'Soldes du fichier incomplets.': {
+    en: 'The balances in this file are incomplete.',
+    ar: 'أرصدة هذا الملف غير مكتملة.',
+  },
+  'Aucun solde dans ce fichier.': {
+    en: 'No balance in this file.',
+    ar: 'لا يوجد رصيد في هذا الملف.',
+  },
+  'Même opération que « {0} » ? Retirez l’une des deux': {
+    en: 'Same operation as “{0}”? Remove one of the two',
+    ar: 'هل هي نفس عملية «{0}»؟ احذف إحداهما',
+  },
+  'Toujours comptées, mais absentes de vos relevés': {
+    en: 'Still counted, but no longer on your statements',
+    ar: 'ما زالت محسوبة، لكنها غائبة عن كشوفك',
+  },
+  'Vous les aviez confirmées : retirez-les, ou indiquez leur dernier mois.': {
+    en: 'You had confirmed them: remove them, or set their last month.',
+    ar: 'كنت قد أكدتها: احذفها أو حدد شهرها الأخير.',
+  },
   'Marge depuis janvier': {
     en: 'Margin since January',
     ar: 'الهامش منذ يناير',
@@ -8323,9 +8601,9 @@ export const uiMessages: Record<string, { en: string; ar: string }> = {
     en: 'Bank statements, then pending manual entries',
     ar: 'كشوف البنك ثم الإدخالات اليدوية المعلقة',
   },
-  'Tant qu’elle est positive, l’année tient.': {
-    en: 'As long as it is positive, the year is on track.',
-    ar: 'ما دام موجبًا فالسنة ضمن الميزانية.',
+  'Mois terminés. Tant qu’elle est positive, l’année tient.': {
+    en: 'Finished months. As long as it is positive, the year is on track.',
+    ar: 'الأشهر المنتهية. ما دام موجبًا فالسنة ضمن الميزانية.',
   },
   'Prévu et réel': {
     en: 'Planned and actual',

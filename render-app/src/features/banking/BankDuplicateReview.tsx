@@ -1,3 +1,5 @@
+import { confirmText } from '../../lib/confirm';
+import { errorMessage } from '../../lib/errors';
 import { displayText, plural } from '../../lib/text';
 import { useMemo, useState } from 'react';
 import { supabase } from '../../lib/client';
@@ -66,7 +68,7 @@ export default function BankDuplicateReview({
     const chosen = groups.filter((g) => selected.has(g.key)).slice(0, 250);
     if (!chosen.length || busy) return;
     if (
-      !window.confirm(
+      !confirmText(
         `Supprimer les copies de ${plural(chosen.length, 'groupe', 'groupes')} ? La ligne choisie et sa catégorisation seront conservées. Les soldes de comptes ne changent pas.`,
       )
     )
@@ -102,7 +104,7 @@ export default function BankDuplicateReview({
       );
       await onChanged();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -121,7 +123,11 @@ export default function BankDuplicateReview({
           {displayText(error)}
         </p>
       )}
-      {notice && <p role="status">{displayText(notice)}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {displayText(notice)}
+        </p>
+      )}
       {groups.length > 0 && (
         <>
           <button

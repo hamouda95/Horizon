@@ -76,6 +76,10 @@ export function monthRows<T extends AnnualEntry>(
 ): CategoryRow[] {
   const spending = realSpending(entries, year, today),
     monthOf = (e: T) => Number(budgetMonth(e).slice(5, 7));
+  // The margin only covers finished months: a whole month planned against a few days spent would look generous.
+  const current = Number(today.slice(5, 7)),
+    thisYear = Number(today.slice(0, 4)),
+    closed = year < thisYear ? month : year > thisYear ? 0 : Math.min(month, current - 1);
   const inYear = lines.filter((l) => l.year === year),
     ids = [
       ...new Set([
@@ -101,10 +105,10 @@ export function monthRows<T extends AnnualEntry>(
         planned: own.reduce((n, l) => n + lineMonth(l, month), 0),
         real: sum(spent.filter((e) => monthOf(e) === month)),
         plannedToDate: own.reduce(
-          (n, l) => n + months.filter((m) => m <= month).reduce((k, m) => k + lineMonth(l, m), 0),
+          (n, l) => n + months.filter((m) => m <= closed).reduce((k, m) => k + lineMonth(l, m), 0),
           0,
         ),
-        realToDate: sum(spent.filter((e) => monthOf(e) <= month)),
+        realToDate: sum(spent.filter((e) => monthOf(e) <= closed)),
       };
     })
     .sort((a, b) => b.planned - a.planned || b.real - a.real);
